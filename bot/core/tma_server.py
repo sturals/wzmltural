@@ -242,7 +242,7 @@ async def handle_start(request: web.Request):
     )
     if not ok:
         return web.json_response({"error": msg}, status=400)
-    return web.json_response({"ok": True})
+    return web.json_response({"ok": True, "gid": msg if msg != "ok" else ""})
 
 
 _USER_BOOL_KEYS = frozenset(
@@ -505,7 +505,7 @@ async def handle_tor_start(request: web.Request):
     )
     if not ok:
         return web.json_response({"error": msg}, status=400)
-    return web.json_response({"ok": True})
+    return web.json_response({"ok": True, "gid": msg if msg != "ok" else ""})
 
 
 async def handle_tor_files_get(request: web.Request):

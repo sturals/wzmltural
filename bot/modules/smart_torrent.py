@@ -1,4 +1,4 @@
-from asyncio import Lock
+from asyncio import Lock, sleep
 from html import escape
 from os import makedirs
 from re import search as re_search
@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, unquote_plus, urlparse
 
 from pyrogram.enums import ButtonStyle, ChatType
 
-from .. import DOWNLOAD_DIR, LOGGER, bot_loop
+from .. import DOWNLOAD_DIR, LOGGER, bot_loop, task_dict, task_dict_lock
 from ..core.config_manager import Config
 from ..core.tg_client import TgClient
 from ..helper.ext_utils.bot_utils import new_task
@@ -210,7 +210,22 @@ async def launch_smart_torrent(
 
     if tsid:
         SMART_TORRENT_SESSIONS.pop(tsid, None)
-    return True, "ok"
+
+    gid = ""
+    if select_files:
+        for _ in range(20):
+            async with task_dict_lock:
+                tk = task_dict.get(task.mid)
+            if tk is not None:
+                try:
+                    gid = str(tk.gid() or "")
+                except Exception:
+                    gid = ""
+                if gid:
+                    break
+            await sleep(0.3)
+
+    return True, gid or "ok"
 
 
 @new_task

@@ -1698,14 +1698,15 @@
       const btn = document.getElementById("tor-start-btn");
       btn.disabled = true;
       btn.textContent = t("starting");
+      const selectFiles = document.getElementById("tor-select").checked;
       try {
-        await api("/api/tma/torrent/start", {
+        const res = await api("/api/tma/torrent/start", {
           method: "POST",
           body: JSON.stringify({
             tsid,
             mode: state.torMode,
             engine: state.torEngine,
-            select_files: document.getElementById("tor-select").checked,
+            select_files: selectFiles,
             extract: document.getElementById("tor-extract").checked,
             compress: document.getElementById("tor-compress").checked,
             as_doc: document.getElementById("tor-doc").checked,
@@ -1713,7 +1714,13 @@
           }),
         });
         showToast(t("started"));
-        if (tg) setTimeout(() => tg.close(), 450);
+        if (selectFiles && res.gid) {
+          document.getElementById("tab-tor-btn").classList.add("hidden");
+          switchTab("queue");
+          openTorFiles(res.gid);
+        } else if (tg) {
+          setTimeout(() => tg.close(), 450);
+        }
       } catch (e) {
         showToast(e.message);
         btn.disabled = false;
