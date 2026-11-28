@@ -14,7 +14,7 @@ from ...ext_utils.task_manager import (
     limit_checker,
 )
 from ...mirror_leech_utils.status_utils.queue_status import QueueStatus
-from ...telegram_helper.message_utils import send_status_message
+from ...telegram_helper.message_utils import send_message, send_status_message
 from ..status_utils.yt_dlp_status import YtDlpStatus
 
 LOGGER = getLogger(__name__)
@@ -196,9 +196,43 @@ class YoutubeDLHelper:
                 try:
                     ydl.download([self._listener.link])
                 except DownloadError as e:
-                    if not self._listener.is_cancelled:
-                        self._on_download_error(str(e))
-                    return
+                    err_s = str(e)
+                    if (
+                        "429" in err_s
+                        and "subtitle" in err_s.lower()
+                        and (
+                            self.opts.get("writesubtitles")
+                            or self.opts.get("writeautomaticsub")
+                        )
+                    ):
+                        LOGGER.warning(
+                            "Subtitle 429 error, retrying video download without subtitles"
+                        )
+                        self.opts["writesubtitles"] = False
+                        self.opts["writeautomaticsub"] = False
+                        self.opts["embedsubtitles"] = False
+                        if isinstance(self.opts.get("postprocessors"), list):
+                            self.opts["postprocessors"] = [
+                                pp
+                                for pp in self.opts["postprocessors"]
+                                if pp.get("key") != "FFmpegEmbedSubtitle"
+                            ]
+                        async_to_sync(
+                            send_message,
+                            self._listener.message,
+                            "⚠️ <b>YouTube заблокировал субтитры (429).</b> Скачиваю видео без них...",
+                        )
+                        try:
+                            with YoutubeDL(self.opts) as ydl_retry:
+                                ydl_retry.download([self._listener.link])
+                        except DownloadError as e2:
+                            if not self._listener.is_cancelled:
+                                self._on_download_error(str(e2))
+                            return
+                    else:
+                        if not self._listener.is_cancelled:
+                            self._on_download_error(err_s)
+                        return
             if self.is_playlist and (
                 not ospath.exists(path) or len(listdir(path)) == 0
             ):
