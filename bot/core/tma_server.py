@@ -171,7 +171,7 @@ async def handle_queue(request: web.Request):
                     "speed": str(spd),
                     "eta": str(eta),
                     "size": str(sz),
-                    "is_torrent": len(str(gid)) == 40
+                    "is_torrent": (callable(getattr(t, "hash", None)))
                     or bool(getattr(getattr(t, "listener", None), "select", False)),
                 }
             )
@@ -528,8 +528,9 @@ async def handle_tor_files_get(request: web.Request):
         return web.json_response({"error": "Access denied"}, status=403)
 
     files = []
-    if len(gid) == 40 and TorrentManager.qbittorrent:
-        res = await TorrentManager.qbittorrent.torrents.files(gid)
+    qbit_hash = task.hash() if callable(getattr(task, "hash", None)) else ""
+    if qbit_hash and TorrentManager.qbittorrent:
+        res = await TorrentManager.qbittorrent.torrents.files(qbit_hash)
         for f in res:
             files.append(
                 {
@@ -573,24 +574,25 @@ async def handle_tor_files_set(request: web.Request):
     if not selected:
         return web.json_response({"error": "Select at least one file"}, status=400)
 
-    if len(gid) == 40 and TorrentManager.qbittorrent:
-        res = await TorrentManager.qbittorrent.torrents.files(gid)
+    qbit_hash = task.hash() if callable(getattr(task, "hash", None)) else ""
+    if qbit_hash and TorrentManager.qbittorrent:
+        res = await TorrentManager.qbittorrent.torrents.files(qbit_hash)
         all_idx = [int(f.index) for f in res]
         unselected = [i for i in all_idx if i not in selected]
         chosen = [i for i in all_idx if i in selected]
         if unselected:
             await TorrentManager.qbittorrent.torrents.file_prio(
-                hash=gid, id=unselected, priority=0
+                hash=qbit_hash, id=unselected, priority=0
             )
         if chosen:
             await TorrentManager.qbittorrent.torrents.file_prio(
-                hash=gid, id=chosen, priority=1
+                hash=qbit_hash, id=chosen, priority=1
             )
         try:
-            await TorrentManager.qbittorrent.torrents.start([gid])
+            await TorrentManager.qbittorrent.torrents.start([qbit_hash])
         except Exception:
             try:
-                await TorrentManager.qbittorrent.torrents.resume([gid])
+                await TorrentManager.qbittorrent.torrents.resume([qbit_hash])
             except Exception:
                 pass
     elif TorrentManager.aria2:
