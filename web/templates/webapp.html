@@ -555,11 +555,13 @@
     </div>
 
     <div id="cfg-sub-user" class="hidden">
+      <div class="card" id="user-guide-card"></div>
       <div class="card" id="user-settings-list"></div>
       <button class="btn" onclick="saveUserSettings()" data-i18n="save_user_cfg"></button>
     </div>
 
     <div id="cfg-sub-bot" class="hidden">
+      <div class="card" id="users-overview-card"></div>
       <div class="card" id="bot-settings-list"></div>
       <button class="btn" onclick="saveBotSettings()" data-i18n="save_bot_cfg"></button>
     </div>
@@ -1129,6 +1131,7 @@
       { key: "BOT_PM", type: "bool", ru_t: "Дублировать в ЛС (BOT_PM)", en_t: "Mirror to Bot PM", ru_d: "Отправлять копию результата в личные сообщения, если задача запущена в группе.", en_d: "Send task results to user PM when started in a group." },
       { key: "DELETE_LINKS", type: "bool", ru_t: "Удалять ссылки из чата", en_t: "Delete Link Messages", ru_d: "Удалять сообщение с командой/ссылкой после запуска задачи.", en_d: "Auto-delete command/link messages after starting." },
       { key: "BOT_MAX_TASKS", type: "number", ru_t: "Макс. одновременных задач", en_t: "Bot Max Tasks", ru_d: "Сколько задач могут качаться одновременно (0 = без ограничений).", en_d: "Max concurrent tasks (0 = unlimited)." },
+      { key: "USER_MAX_TASKS", type: "number", ru_t: "Лимит задач на 1 юзера", en_t: "Default User Max Tasks", ru_d: "Макс. одновременных загрузок для каждого пользователя по умолчанию (0 = без лимита).", en_d: "Default max concurrent tasks per user (0 = unlimited)." },
       { key: "STATUS_LIMIT", type: "number", ru_t: "Задач на странице /status", en_t: "Status Page Limit", ru_d: "Сколько активных задач показывать на одной странице статуса.", en_d: "Number of tasks per /status page." },
       { key: "YTDLP_LIMIT", type: "number", ru_t: "Лимит yt-dlp (ГБ)", en_t: "YT-DLP Size Limit (GB)", ru_d: "Максимальный размер видео для yt-dlp в гигабайтах (0 = без лимита).", en_d: "Max video size for yt-dlp in GB (0 = unlimited)." },
       { key: "DISABLE_YTDLP", type: "bool", ru_t: "Отключить YT-DLP", en_t: "Disable YT-DLP", ru_d: "Временно выключить скачивание видео.", en_d: "Disable yt-dlp downloads." },
@@ -1136,6 +1139,105 @@
       { key: "DISABLE_MIRROR", type: "bool", ru_t: "Отключить Mirror", en_t: "Disable Mirror", ru_d: "Запретить загрузку в облако.", en_d: "Disable uploading to cloud." },
       { key: "DISABLE_TORRENTS", type: "bool", ru_t: "Отключить торренты", en_t: "Disable Torrents", ru_d: "Отключить qBittorrent / Aria2 для торрентов.", en_d: "Disable torrent downloads." },
     ];
+
+    function renderUserGuide() {
+      const box = document.getElementById("user-guide-card");
+      if (!box) return;
+      if (state.lang === "ru") {
+        box.innerHTML = `
+          <details>
+            <summary style="cursor:pointer; font-weight:700; font-size:13.5px;">📖 Инструкция: как подключить свои куки и свой Google Drive</summary>
+            <div style="margin-top:10px; font-size:12.5px; color:var(--hint); line-height:1.5;">
+              <p style="color:var(--text); font-weight:600; margin-bottom:4px;">🍪 Свои куки (YouTube / Instagram):</p>
+              <ol style="padding-left:18px; margin-bottom:10px;">
+                <li>Установи в браузере расширение <b>Get cookies.txt LOCALLY</b>.</li>
+                <li>Зайди в свой аккаунт YouTube/Instagram и выгрузи куки в формате <b>Netscape</b> (файл <code>cookies.txt</code>).</li>
+                <li>Отправь боту <code>/usetting</code> → нажми <b>User Cookie</b> → отправь файл <code>cookies.txt</code>.</li>
+                <li>Ниже выключи тумблер <b>Общие cookies.txt</b> (<code>USE_DEFAULT_COOKIE</code>) и нажми «Сохранить».</li>
+              </ol>
+              <p style="color:var(--text); font-weight:600; margin-bottom:4px;">☁️ Свой Google Drive (два способа):</p>
+              <ol style="padding-left:18px;">
+                <li><b>Через Rclone (проще):</b> настрой на ПК <code>rclone config</code> для Google Drive, отправь боту <code>/usetting</code> → <b>Rclone Config</b> и загрузи <code>rclone.conf</code>. Затем ниже включи <b>Личные токены</b> (<code>USER_TOKENS</code>), выбери <b>Облако: Rclone</b> и укажи путь <code>имя_remote:Папка</code>.</li>
+                <li><b>Через token.pickle:</b> загрузи свой <code>token.pickle</code> через <code>/usetting</code> → <b>Token Pickle</b>, выбери ниже <b>Облако: Google Drive</b>, вставь <b>ID папки Google Drive</b> и включи <b>Личные токены</b> (<code>USER_TOKENS</code>).</li>
+              </ol>
+            </div>
+          </details>
+        `;
+      } else {
+        box.innerHTML = `
+          <details>
+            <summary style="cursor:pointer; font-weight:700; font-size:13.5px;">📖 Guide: how to connect your own Cookies & Google Drive</summary>
+            <div style="margin-top:10px; font-size:12.5px; color:var(--hint); line-height:1.5;">
+              <p style="color:var(--text); font-weight:600; margin-bottom:4px;">🍪 Personal Cookies (YouTube / Instagram):</p>
+              <ol style="padding-left:18px; margin-bottom:10px;">
+                <li>Install the <b>Get cookies.txt LOCALLY</b> browser extension.</li>
+                <li>Log into YouTube/Instagram and export cookies in <b>Netscape</b> format (<code>cookies.txt</code>).</li>
+                <li>Send <code>/usetting</code> to the bot → tap <b>User Cookie</b> → send <code>cookies.txt</code>.</li>
+                <li>Turn off <b>Use Default Cookies</b> (<code>USE_DEFAULT_COOKIE</code>) below and save.</li>
+              </ol>
+              <p style="color:var(--text); font-weight:600; margin-bottom:4px;">☁️ Personal Google Drive (2 ways):</p>
+              <ol style="padding-left:18px;">
+                <li><b>Via Rclone (recommended):</b> create a Google Drive remote with <code>rclone config</code> on your PC, send <code>/usetting</code> → <b>Rclone Config</b> and upload <code>rclone.conf</code>. Enable <b>Use Personal Tokens</b> (<code>USER_TOKENS</code>) below, set <b>Default Upload: Rclone</b>, and enter <code>remote:Folder</code>.</li>
+                <li><b>Via token.pickle:</b> upload your <code>token.pickle</code> in <code>/usetting</code> → <b>Token Pickle</b>, set <b>Default Upload: Google Drive</b>, paste your <b>Google Drive Folder ID</b>, and enable <b>Use Personal Tokens</b> (<code>USER_TOKENS</code>).</li>
+              </ol>
+            </div>
+          </details>
+        `;
+      }
+    }
+
+    function renderUsersOverview(rows) {
+      const box = document.getElementById("users-overview-card");
+      if (!box) return;
+      const isRu = state.lang === "ru";
+      const title = isRu ? "📊 Нагрузка и лимиты пользователей" : "📊 Users Load & Task Limits";
+      const sub = isRu
+        ? "Персональный лимит (0 = общий из настроек бота). Бейдж 🔥 — высокая нагрузка на VPS."
+        : "Per-user limit (0 = global default). 🔥 badge indicates heavy VPS load.";
+      let html = `<div class="section-label" style="margin-bottom:4px;">${title}</div><div class="set-desc">${sub}</div>`;
+      if (!rows || !rows.length) {
+        html += `<div class="empty">${isRu ? "Нет данных" : "No users"}</div>`;
+        box.innerHTML = html;
+        return;
+      }
+      rows.forEach((u) => {
+        const badge = u.heavy
+          ? `<span style="background:rgba(239,68,68,0.18);color:#ef4444;padding:2px 6px;border-radius:6px;font-size:11px;font-weight:700;">🔥 ${isRu ? "Грузит VPS" : "Heavy load"}</span>`
+          : "";
+        const stats = isRu
+          ? `Сейчас: <b>${u.active}</b> • 15 мин: <b>${u.recent_15m}</b> • Всего: <b>${u.total}</b>`
+          : `Active: <b>${u.active}</b> • 15m: <b>${u.recent_15m}</b> • Total: <b>${u.total}</b>`;
+        html += `
+          <div class="set-row">
+            <div class="set-head">
+              <div>
+                <div class="set-title">${u.tag} <span class="set-key">[${u.role}]</span> ${badge}</div>
+                <div class="set-desc" style="margin-bottom:0;">${stats}</div>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <input type="number" min="0" id="ulim-${u.uid}" value="${u.maxtask}" style="width:68px;padding:6px 8px;text-align:center;" />
+                <button class="cmd-copy" onclick="saveUserLimit(${u.uid})">💾</button>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+      box.innerHTML = html;
+    }
+
+    async function saveUserLimit(targetUid) {
+      const inp = document.getElementById(`ulim-${targetUid}`);
+      const val = parseInt((inp && inp.value) || "0", 10) || 0;
+      try {
+        await api("/api/tma/settings/user_limit", {
+          method: "POST",
+          body: JSON.stringify({ target_uid: targetUid, maxtask: val }),
+        });
+        showToast(t("settings_saved"));
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
 
     function switchCfgSub(sub) {
       ["presets", "user", "bot"].forEach((s) => {
@@ -1216,9 +1318,11 @@
         renderQualityPills("cfg-qualities", keys, state.cfgQuality, rerender);
 
         renderSchemaList("user-settings-list", USER_SCHEMA, sData.user_settings || {}, "uset");
+        renderUserGuide();
         const botBtn = document.getElementById("sub-bot-btn");
         if (sData.is_owner && sData.bot_settings) {
           botBtn.classList.remove("hidden");
+          renderUsersOverview(sData.users_overview || []);
           renderSchemaList("bot-settings-list", BOT_SCHEMA, sData.bot_settings, "bset");
         } else {
           botBtn.classList.add("hidden");

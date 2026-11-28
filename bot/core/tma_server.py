@@ -2,11 +2,12 @@ from configparser import RawConfigParser
 from hmac import compare_digest
 from json import loads
 from os import getenv
+from time import time
 
 from aiofiles.os import path as aiopath
 from aiohttp import web
 
-from .. import LOGGER, task_dict, task_dict_lock, user_data
+from .. import LOGGER, bot_cache, task_dict, task_dict_lock, user_data
 from ..helper.ext_utils.bot_utils import cmd_exec, update_user_ldata
 from ..helper.ext_utils.db_handler import database
 from ..helper.ext_utils.status_utils import get_task_by_gid
@@ -178,6 +179,9 @@ async def handle_task_cancel(request: web.Request):
     task = await get_task_by_gid(gid)
     if not task:
         return web.json_response({"error": "Task not found"}, status=404)
+    task_uid = getattr(getattr(task, "listener", None), "user_id", uid)
+    if uid != Config.OWNER_ID and task_uid != uid:
+        return web.json_response({"error": "Cannot cancel another user's task"}, status=403)
     await task.cancel_task()
     return web.json_response({"ok": True})
 
@@ -284,11 +288,84 @@ _BOT_INT_KEYS = frozenset(
     {
         "RCLONE_SERVE_PORT",
         "BOT_MAX_TASKS",
+        "USER_MAX_TASKS",
         "STATUS_LIMIT",
         "LEECH_SPLIT_SIZE",
         "YTDLP_LIMIT",
     }
 )
+
+
+def _build_users_overview() -> list[dict]:
+    now_ts = time()
+    activity = bot_cache.get("user_activity") or {}
+    active_counts: dict[int, int] = {}
+    for tk in list(task_dict.values()):
+        uid = getattr(getattr(tk, "listener", None), "user_id", 0)
+        if uid:
+            active_counts[uid] = active_counts.get(uid, 0) + 1
+
+    uids = set(active_counts.keys()) | set(activity.keys())
+    for uid, u_dict in user_data.items():
+        if isinstance(uid, int) and uid > 0 and (
+            uid == Config.OWNER_ID
+            or u_dict.get("AUTH")
+            or u_dict.get("SUDO")
+            or "maxtask" in u_dict
+        ):
+            uids.add(uid)
+    if Config.OWNER_ID:
+        uids.add(Config.OWNER_ID)
+
+    rows = []
+    for uid in uids:
+        u_dict = user_data.get(uid) or {}
+        act = activity.get(uid) or {}
+        ts_list = [t for t in act.get("timestamps", []) if now_ts - t < 900]
+        active = active_counts.get(uid, 0)
+        recent = len(ts_list)
+        total = int(act.get("total", 0))
+        role = (
+            "owner"
+            if uid == Config.OWNER_ID
+            else "sudo"
+            if u_dict.get("SUDO")
+            else "auth"
+            if u_dict.get("AUTH")
+            else "user"
+        )
+        rows.append(
+            {
+                "uid": uid,
+                "tag": str(act.get("tag") or f"ID {uid}"),
+                "role": role,
+                "maxtask": int(u_dict.get("maxtask", 0) or 0),
+                "active": active,
+                "recent_15m": recent,
+                "total": total,
+                "heavy": active >= 3 or recent >= 5,
+            }
+        )
+    rows.sort(key=lambda r: (-r["active"], -r["recent_15m"], -r["total"], r["uid"]))
+    return rows
+
+
+async def handle_save_user_limit(request: web.Request):
+    body = await request.json()
+    uid = int(body.get("uid") or 0)
+    if uid != Config.OWNER_ID:
+        return web.json_response({"error": "Owner only"}, status=403)
+    try:
+        target_uid = int(body.get("target_uid") or 0)
+        maxtask = max(0, int(body.get("maxtask") or 0))
+    except (TypeError, ValueError):
+        return web.json_response({"error": "Invalid parameters"}, status=400)
+    if not target_uid:
+        return web.json_response({"error": "Missing target_uid"}, status=400)
+
+    update_user_ldata(target_uid, "maxtask", maxtask)
+    await database.update_user_data(target_uid)
+    return web.json_response({"ok": True, "target_uid": target_uid, "maxtask": maxtask})
 
 
 async def handle_get_settings(request: web.Request):
@@ -305,18 +382,21 @@ async def handle_get_settings(request: web.Request):
         user_settings["SMART_DEFAULT_QUALITY"] = get_user_preset(uid) or "1080p"
 
     bot_settings = None
+    users_overview = None
     if uid == Config.OWNER_ID:
         bot_settings = {
             **{k: bool(getattr(Config, k, False)) for k in _BOT_BOOL_KEYS},
             **{k: str(getattr(Config, k, "") or "") for k in _BOT_STR_KEYS},
             **{k: int(getattr(Config, k, 0) or 0) for k in _BOT_INT_KEYS},
         }
+        users_overview = _build_users_overview()
 
     return web.json_response(
         {
             "is_owner": uid == Config.OWNER_ID,
             "user_settings": user_settings,
             "bot_settings": bot_settings,
+            "users_overview": users_overview,
         }
     )
 
@@ -396,6 +476,7 @@ async def start_tma_server():
     app.router.add_get("/internal/settings", handle_get_settings)
     app.router.add_post("/internal/settings/user", handle_save_user_settings)
     app.router.add_post("/internal/settings/bot", handle_save_bot_settings)
+    app.router.add_post("/internal/settings/user_limit", handle_save_user_limit)
 
     _runner = web.AppRunner(app)
     await _runner.setup()

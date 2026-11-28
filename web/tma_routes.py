@@ -75,9 +75,6 @@ def verify_telegram_init_data(init_data: str) -> int:
     if not uid:
         raise HTTPException(status_code=403, detail="Missing Telegram user")
 
-    if owner_id and uid != owner_id:
-        raise HTTPException(status_code=403, detail="Access denied")
-
     return uid
 
 
@@ -188,3 +185,11 @@ async def tma_save_bot_settings(request: Request):
     body = await request.json()
     body["uid"] = uid
     return await _proxy_bot("POST", "/internal/settings/bot", json_body=body)
+
+
+@router.post("/api/tma/settings/user_limit")
+async def tma_save_user_limit(request: Request):
+    uid = _require_uid(request)
+    body = await request.json()
+    body["uid"] = uid
+    return await _proxy_bot("POST", "/internal/settings/user_limit", json_body=body)

@@ -12,7 +12,7 @@ TUNNEL_URL_FILE = environ.get("TUNNEL_URL_FILE", "/data/tunnel_url.txt")
 _LAST_MENU_URL = ""
 
 
-async def sync_menu_button(url: str | None = None):
+async def sync_menu_button(url: str | None = None, chat_id: int | None = None):
     global _LAST_MENU_URL
     target = (url or Config.BASE_URL or "").strip().rstrip("/")
     if not target.startswith("https://"):
@@ -23,12 +23,17 @@ async def sync_menu_button(url: str | None = None):
 
         if TgClient.bot is None:
             return
-        if _LAST_MENU_URL == target:
-            return
         menu_btn = MenuButtonWebApp(
             text="Студия",
             web_app=WebAppInfo(url=f"{target}/webapp"),
         )
+        if chat_id:
+            await TgClient.bot.set_chat_menu_button(
+                chat_id=chat_id, menu_button=menu_btn
+            )
+            return
+        if _LAST_MENU_URL == target:
+            return
         await TgClient.bot.set_chat_menu_button(menu_button=menu_btn)
         if Config.OWNER_ID:
             try:

@@ -99,13 +99,122 @@ async def start(_, message):
             photo="IMAGES",
         )
     else:
+        req_btns = ButtonMaker()
+        req_btns.data_button(
+            "🔑 Запросить доступ / Request Access",
+            f"reqauth {userid}",
+            style=ButtonStyle.PRIMARY,
+        )
         await send_message(
             message,
-            "<i>Bot can mirror/leech from links|tgfiles|torrents|nzb|rclone-cloud to any rclone cloud, Google Drive or to telegram.\n\n⚠️ You are not an authorized user! Deploy your own WZML-X bot</i>",
-            reply_markup,
+            "👋 <b>Добро пожаловать!</b>\n"
+            "У вас пока нет доступа к боту.\n\n"
+            "Нажмите кнопку ниже, чтобы отправить запрос администратору.\n\n"
+            "<i>You are not authorized yet. Tap below to request access.</i>",
+            req_btns.build_menu(1),
             photo="IMAGES",
         )
     await database.set_pm_users(userid)
+
+
+_AUTH_REQ_TIMES: dict[int, float] = {}
+
+
+@new_task
+async def request_auth_cb(_, query):
+    data = query.data.split()
+    if len(data) < 2:
+        return await query.answer()
+    target_uid = int(data[1])
+    user = query.from_user
+    if user.id != target_uid:
+        return await query.answer("Это кнопка не для вас.", show_alert=True)
+    if await CustomFilters.blacklisted(_, query):
+        return await query.answer("Доступ ограничен.", show_alert=True)
+    if await CustomFilters.authorized(_, query):
+        await query.answer("У вас уже есть доступ!", show_alert=True)
+        return await edit_message(
+            query.message, "✅ У вас уже есть доступ! Просто отправьте ссылку."
+        )
+    now = time()
+    if now - _AUTH_REQ_TIMES.get(user.id, 0) < 300:
+        return await query.answer(
+            "Запрос уже отправлен. Ожидайте ответа.", show_alert=True
+        )
+    _AUTH_REQ_TIMES[user.id] = now
+
+    uname = f"@{user.username}" if user.username else "без username"
+    full_name = escape(user.full_name or "User")
+    admin_btns = ButtonMaker()
+    admin_btns.data_button(
+        "✅ Одобрить", f"authreq approve {user.id}", style=ButtonStyle.SUCCESS
+    )
+    admin_btns.data_button(
+        "❌ Отклонить", f"authreq reject {user.id}", style=ButtonStyle.DANGER
+    )
+    if Config.OWNER_ID:
+        await TgClient.bot.send_message(
+            chat_id=Config.OWNER_ID,
+            text=(
+                "🔔 <b>Новый запрос на доступ к боту</b>\n\n"
+                f"👤 <b>Имя:</b> {full_name}\n"
+                f"🔗 <b>Username:</b> {uname}\n"
+                f"🆔 <b>ID:</b> <code>{user.id}</code>"
+            ),
+            reply_markup=admin_btns.build_menu(2),
+        )
+    await query.answer("Запрос отправлен!")
+    await edit_message(
+        query.message,
+        "⏳ <b>Запрос отправлен администратору.</b>\n"
+        "Как только его одобрят, вы получите уведомление.",
+    )
+
+
+@new_task
+async def admin_auth_cb(_, query):
+    data = query.data.split()
+    if len(data) < 3:
+        return await query.answer()
+    action, target_uid = data[1], int(data[2])
+    if action == "approve":
+        update_user_ldata(target_uid, "AUTH", True)
+        if Config.DATABASE_URL:
+            await database.update_user_data(target_uid)
+        from ..helper.ext_utils.tunnel_monitor import sync_menu_button
+
+        await sync_menu_button(chat_id=target_uid)
+        await query.answer("Доступ одобрен")
+        await edit_message(
+            query.message,
+            f"✅ Пользователь <code>{target_uid}</code> <b>одобрен</b> и получил доступ к боту и виджету.",
+        )
+        try:
+            await TgClient.bot.send_message(
+                chat_id=target_uid,
+                text=(
+                    "🎉 <b>Ваш запрос одобрен!</b>\n\n"
+                    "Теперь вы можете:\n"
+                    "• Просто кидать ссылки на видео в этот чат\n"
+                    "• Пользоваться панелью <b>«Студия»</b> (виджет слева или /webapp)\n"
+                    "• Подключить свои куки или Google Drive в /usetting"
+                ),
+            )
+        except Exception:
+            pass
+    elif action == "reject":
+        await query.answer("Отклонено")
+        await edit_message(
+            query.message,
+            f"❌ Запрос от <code>{target_uid}</code> <b>отклонён</b>.",
+        )
+        try:
+            await TgClient.bot.send_message(
+                chat_id=target_uid,
+                text="❌ <b>Запрос на доступ отклонён администратором.</b>",
+            )
+        except Exception:
+            pass
 
 
 @new_task

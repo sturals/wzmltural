@@ -10,6 +10,7 @@ from aiofiles.os import listdir, remove, path as aiopath
 from niquests import utils as rutils
 
 from ... import (
+    bot_cache,
     intervals,
     task_dict,
     task_dict_lock,
@@ -97,6 +98,15 @@ class TaskListener(TaskConfig):
                 self.same_dir[self.folder_name]["total"] -= 1
 
     async def on_download_start(self):
+        act = bot_cache.setdefault("user_activity", {}).setdefault(
+            self.user_id, {"tag": self.tag, "total": 0, "timestamps": []}
+        )
+        if self.tag:
+            act["tag"] = self.tag
+        act["total"] += 1
+        now_ts = time()
+        act["timestamps"] = [t for t in act["timestamps"] if now_ts - t < 900][-50:]
+        act["timestamps"].append(now_ts)
         mode_name = "Leech" if self.is_leech else "Mirror"
         if self.bot_pm and self.is_super_chat:
             self.pm_msg = await send_message(
