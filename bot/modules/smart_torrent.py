@@ -213,17 +213,19 @@ async def launch_smart_torrent(
 
     gid = ""
     if select_files:
-        for _ in range(20):
+        for _ in range(25):
             async with task_dict_lock:
                 tk = task_dict.get(task.mid)
             if tk is not None:
                 try:
+                    if hasattr(tk, "update"):
+                        await tk.update()
                     gid = str(tk.gid() or "")
                 except Exception:
                     gid = ""
                 if gid:
                     break
-            await sleep(0.3)
+            await sleep(0.4)
 
     return True, gid or "ok"
 

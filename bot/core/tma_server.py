@@ -1,4 +1,4 @@
-from asyncio import sleep
+from asyncio import iscoroutinefunction, sleep
 from configparser import RawConfigParser
 from hmac import compare_digest
 from json import loads
@@ -149,7 +149,13 @@ async def handle_queue(request: web.Request):
         snapshot = list(task_dict.values())
     for t in snapshot:
         try:
-            st = t.status() if callable(getattr(t, "status", None)) else str(t)
+            status_fn = getattr(t, "status", None)
+            if iscoroutinefunction(status_fn):
+                st = await status_fn()
+            elif callable(status_fn):
+                st = status_fn()
+            else:
+                st = str(t)
             prog = t.progress() if callable(getattr(t, "progress", None)) else "0%"
             spd = t.speed() if callable(getattr(t, "speed", None)) else "-"
             eta = t.eta() if callable(getattr(t, "eta", None)) else "-"
@@ -169,7 +175,8 @@ async def handle_queue(request: web.Request):
                     or bool(getattr(getattr(t, "listener", None), "select", False)),
                 }
             )
-        except Exception:
+        except Exception as e:
+            LOGGER.warning(f"TMA queue serialize error: {e}")
             continue
     return web.json_response({"tasks": tasks})
 
@@ -580,10 +587,10 @@ async def handle_tor_files_set(request: web.Request):
                 hash=gid, id=chosen, priority=1
             )
         try:
-            await TorrentManager.qbittorrent.torrents.start(hashes=gid)
+            await TorrentManager.qbittorrent.torrents.start([gid])
         except Exception:
             try:
-                await TorrentManager.qbittorrent.torrents.resume(hashes=gid)
+                await TorrentManager.qbittorrent.torrents.resume([gid])
             except Exception:
                 pass
     elif TorrentManager.aria2:
