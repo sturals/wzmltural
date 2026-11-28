@@ -478,6 +478,12 @@
     <div class="card">
       <div class="section-label" data-i18n="quality_once"></div>
       <div id="dl-qualities" class="pills"></div>
+      <div style="margin-top:10px;">
+        <button class="btn btn-outline" onclick="toggleNerdFormats()" id="nerd-toggle-btn"></button>
+        <div id="nerd-formats-box" class="hidden" style="margin-top:8px;">
+          <select id="nerd-format-select" onchange="onNerdSelect()"></select>
+        </div>
+      </div>
     </div>
 
     <div class="card" id="audio-card">
@@ -631,6 +637,8 @@
         pick_this_dir: "✅ Выбрать:",
         back: "⬅️ Назад",
         audio_label: "🎵 Аудио (MP3)",
+        nerd_btn: "🤓 Я Дотошный (все форматы)",
+        nerd_auto: "— Не выбран (использовать пресет выше) —",
       },
       en: {
         tab_dl: "🎬 Download",
@@ -677,6 +685,8 @@
         pick_this_dir: "✅ Select:",
         back: "⬅️ Back",
         audio_label: "🎵 Audio (MP3)",
+        nerd_btn: "🤓 Nerd Mode (all formats)",
+        nerd_auto: "— None (use preset above) —",
       },
     };
 
@@ -912,6 +922,8 @@
         el.textContent = t(el.getAttribute("data-i18n"));
       });
       document.getElementById("cmd-search").placeholder = t("search_cmd");
+      const nerdBtn = document.getElementById("nerd-toggle-btn");
+      if (nerdBtn) nerdBtn.textContent = t("nerd_btn");
 
       const firstOpt = document.querySelector("#audio-select option[value='']");
       if (firstOpt) firstOpt.textContent = t("audio_auto");
@@ -1065,9 +1077,22 @@
         const qList = data.available_qualities || Object.keys(Q_LABELS());
         const rerenderQ = (k) => {
           state.quality = k;
+          const ns = document.getElementById("nerd-format-select");
+          if (ns) ns.value = "";
           renderQualityPills("dl-qualities", qList, state.quality, rerenderQ);
         };
         renderQualityPills("dl-qualities", qList, state.quality, rerenderQ);
+
+        const nerdSel = document.getElementById("nerd-format-select");
+        if (nerdSel) {
+          nerdSel.innerHTML = `<option value="">${t("nerd_auto")}</option>`;
+          (data.all_formats || []).forEach((f) => {
+            const opt = document.createElement("option");
+            opt.value = f.qual_expr;
+            opt.textContent = `${f.label} [${f.id}]`;
+            nerdSel.appendChild(opt);
+          });
+        }
 
         const audioSel = document.getElementById("audio-select");
         audioSel.innerHTML = `<option value="">${t("audio_auto")}</option>`;
@@ -1487,17 +1512,31 @@
       }
     }
 
+    function toggleNerdFormats() {
+      const box = document.getElementById("nerd-formats-box");
+      if (box) box.classList.toggle("hidden");
+    }
+
+    function onNerdSelect() {
+      const ns = document.getElementById("nerd-format-select");
+      if (ns && ns.value) {
+        document.querySelectorAll("#dl-qualities .pill").forEach((p) => p.classList.remove("active"));
+      }
+    }
+
     async function startDownload() {
       const btn = document.getElementById("start-btn");
       btn.disabled = true;
       btn.textContent = t("starting");
       try {
+        const ns = document.getElementById("nerd-format-select");
         await api("/api/tma/start", {
           method: "POST",
           body: JSON.stringify({
             sid,
             mode: state.mode,
             quality: state.quality,
+            raw_format: ns && ns.value ? ns.value : null,
             audio_format_id: document.getElementById("audio-select").value || null,
             subs_langs: Array.from(state.subs),
             embed_subs: document.getElementById("embed-subs").checked,

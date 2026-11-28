@@ -222,6 +222,7 @@ async def handle_start(request: web.Request):
         subs_langs = None
     embed_subs = bool(body.get("embed_subs", False))
     rclone_path = (body.get("rclone_path") or "").strip() or None
+    raw_format = (body.get("raw_format") or "").strip() or None
 
     ok, msg = await launch_smart_ytdl(
         sid=sid,
@@ -231,6 +232,7 @@ async def handle_start(request: web.Request):
         subs_langs=subs_langs,
         embed_subs=embed_subs,
         rclone_path=rclone_path,
+        raw_format=raw_format,
     )
     if not ok:
         return web.json_response({"error": msg}, status=400)

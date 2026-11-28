@@ -196,6 +196,51 @@ def _extract_video_qualities(info: dict) -> list[str]:
     return available or list(QUALITY_PRESETS.keys())
 
 
+def _extract_all_formats(info: dict) -> list[dict]:
+    formats = info.get("formats") or []
+    out = []
+    for f in formats:
+        fid = str(f.get("format_id") or "").strip()
+        if not fid:
+            continue
+        vcodec = f.get("vcodec") or "none"
+        acodec = f.get("acodec") or "none"
+        if vcodec == "none" and acodec == "none":
+            continue
+        ext = f.get("ext") or ""
+        size = f.get("filesize") or f.get("filesize_approx") or 0
+        size_s = get_readable_file_size(size) if size else ""
+        if vcodec == "none":
+            kind = "audio"
+            abr = f.get("abr") or f.get("tbr") or 0
+            lang = f.get("language") or ""
+            codec_s = acodec.split(".")[0]
+            parts = ["🎵", lang.upper() if lang else "audio", ext, f"{round(abr)}k" if abr else "", codec_s, size_s]
+            qual_expr = fid
+        else:
+            has_audio = acodec != "none"
+            kind = "muxed" if has_audio else "video"
+            h = f.get("height") or 0
+            fps = f.get("fps") or 0
+            res = f"{h}p{int(fps) if fps and fps > 30 else ''}" if h else (f.get("resolution") or "video")
+            codec_s = vcodec.split(".")[0]
+            icon = "🎬" if has_audio else "🎞"
+            parts = [icon, res, ext, codec_s, size_s]
+            qual_expr = fid if has_audio else f"{fid}+ba[ext=m4a]/{fid}+ba/{fid}"
+        label = " ".join(p for p in parts if p)
+        out.append(
+            {
+                "id": fid,
+                "kind": kind,
+                "label": label,
+                "qual_expr": qual_expr,
+                "height": int(f.get("height") or 0),
+            }
+        )
+    out.sort(key=lambda x: (x["kind"] == "audio", -x["height"], x["id"]))
+    return out
+
+
 def serialize_session_for_tma(sid: str) -> dict | None:
     sess = SMART_SESSIONS.get(sid)
     if not sess:
@@ -219,6 +264,7 @@ def serialize_session_for_tma(sid: str) -> dict | None:
         "default_quality": preset,
         "selected_quality": active_q,
         "available_qualities": _extract_video_qualities(info),
+        "all_formats": _extract_all_formats(info),
         "audio_tracks": _extract_audio_tracks(info),
         "subtitles": _extract_subtitles(info),
         "default_rclone_path": u_dict.get("RCLONE_PATH") or Config.RCLONE_PATH or "",
@@ -252,13 +298,14 @@ def _card_text(sess: dict, first_time: bool = False) -> str:
         )
     else:
         preset = get_user_preset(sess["user_id"]) or "1080p"
+        raw_label = sess.get("temp_raw_label")
         temp_q = sess.get("temp_quality")
-        active_key = temp_q or preset
-        active_label = QUALITY_PRESETS[active_key]["label"]
-        if temp_q:
-            lines.append(f"🎯 <b>Разовое качество:</b> {active_label}")
+        if raw_label:
+            lines.append(f"🤓 <b>Выбран точный формат:</b> <code>{escape(raw_label)}</code>")
+        elif temp_q:
+            lines.append(f"🎯 <b>Разовое качество:</b> {QUALITY_PRESETS[temp_q]['label']}")
         else:
-            lines.append(f"⚡ <b>Пресет по умолчанию:</b> {active_label}")
+            lines.append(f"⚡ <b>Пресет по умолчанию:</b> {QUALITY_PRESETS[preset]['label']}")
         lines.append("Выберите действие:")
 
     return "\n".join(lines)
@@ -299,8 +346,30 @@ def _quality_once_buttons(sid: str):
     buttons = ButtonMaker()
     for key, meta in QUALITY_PRESETS.items():
         buttons.data_button(meta["label"], f"smartq {sid} set {key}")
+    buttons.data_button("🤓 Я Дотошный", f"smartq {sid} nerd 0", "f_body")
     buttons.data_button("⬅️ Назад", f"smartq {sid} back", "footer")
-    return buttons.build_menu(2)
+    return buttons.build_menu(2, fb_cols=1)
+
+
+def _nerd_format_buttons(sess: dict, page: int = 0):
+    sid = sess["sid"]
+    all_fmts = sess.get("all_formats")
+    if all_fmts is None:
+        all_fmts = _extract_all_formats(sess["info"])
+        sess["all_formats"] = all_fmts
+    per_page = 10
+    total = len(all_fmts)
+    start = max(0, page * per_page)
+    chunk = all_fmts[start : start + per_page]
+    buttons = ButtonMaker()
+    for fmt in chunk:
+        buttons.data_button(fmt["label"][:52], f"smartq {sid} raw {fmt['id']}")
+    if page > 0:
+        buttons.data_button("⬅️ Пред.", f"smartq {sid} nerd {page - 1}", "f_body")
+    if start + per_page < total:
+        buttons.data_button("След. ➡️", f"smartq {sid} nerd {page + 1}", "f_body")
+    buttons.data_button("⬅️ Назад", f"smartq {sid} menu", "footer")
+    return buttons.build_menu(1, fb_cols=2)
 
 
 async def launch_smart_ytdl(
@@ -311,6 +380,7 @@ async def launch_smart_ytdl(
     subs_langs: list[str] | None = None,
     embed_subs: bool = False,
     rclone_path: str | None = None,
+    raw_format: str | None = None,
 ) -> tuple[bool, str]:
     sess = SMART_SESSIONS.get(sid)
     if not sess:
@@ -369,14 +439,28 @@ async def launch_smart_ytdl(
     await task.get_tag([""])
 
     base_opt = task.user_dict.get("YT_DLP_OPTIONS") or Config.YT_DLP_OPTIONS
-    qual, opt = _build_ytdl_format(
-        preset_key,
-        audio_format_id=audio_format_id,
-        embed_subs=embed_subs,
-        subs_langs=subs_langs,
-        base_opt=base_opt if isinstance(base_opt, dict) else None,
-        prefer_h264=is_leech,
-    )
+    chosen_raw = raw_format or sess.get("temp_raw_format")
+    if chosen_raw:
+        qual = chosen_raw
+        opt = dict(base_opt) if isinstance(base_opt, dict) else {}
+        if subs_langs:
+            opt["writesubtitles"] = True
+            opt["writeautomaticsub"] = True
+            opt["subtitleslangs"] = subs_langs
+            if embed_subs:
+                opt["embedsubtitles"] = True
+                pp = list(opt.get("postprocessors") or [])
+                pp.append({"key": "FFmpegEmbedSubtitle"})
+                opt["postprocessors"] = pp
+    else:
+        qual, opt = _build_ytdl_format(
+            preset_key,
+            audio_format_id=audio_format_id,
+            embed_subs=embed_subs,
+            subs_langs=subs_langs,
+            base_opt=base_opt if isinstance(base_opt, dict) else None,
+            prefer_h264=is_leech,
+        )
 
     try:
         await task.before_start()
@@ -389,7 +473,7 @@ async def launch_smart_ytdl(
     playlist = "entries" in info
 
     mode_label = "📥 Скачиваю и отправлю в Telegram" if is_leech else "☁️ Скачиваю и залью в облако"
-    q_label = QUALITY_PRESETS[preset_key]["label"]
+    q_label = sess.get("temp_raw_label") or QUALITY_PRESETS[preset_key]["label"]
     try:
         await edit_message(
             status_msg,
@@ -542,6 +626,31 @@ async def smart_quality_cb(client, query):
         qual_key = data[3]
         if qual_key in QUALITY_PRESETS:
             sess["temp_quality"] = qual_key
+            sess.pop("temp_raw_format", None)
+            sess.pop("temp_raw_label", None)
+        await edit_message(
+            query.message,
+            _card_text(sess, first_time=False),
+            _card_buttons(sess, first_time=False),
+        )
+    elif action == "nerd":
+        page = int(data[3]) if len(data) >= 4 and data[3].isdigit() else 0
+        all_fmts = sess.get("all_formats") or _extract_all_formats(sess["info"])
+        sess["all_formats"] = all_fmts
+        total_pages = max(1, (len(all_fmts) + 9) // 10)
+        await edit_message(
+            query.message,
+            f"🤓 <b>Режим «Я Дотошный»</b> (стр. {page + 1}/{total_pages})\n"
+            f"<i>Всего форматов: {len(all_fmts)}. Выберите точный поток (для видео без звука аудио подклеится автоматически):</i>",
+            _nerd_format_buttons(sess, page),
+        )
+    elif action == "raw" and len(data) >= 4:
+        fid = data[3]
+        all_fmts = sess.get("all_formats") or _extract_all_formats(sess["info"])
+        picked = next((f for f in all_fmts if f["id"] == fid), None)
+        if picked:
+            sess["temp_raw_format"] = picked["qual_expr"]
+            sess["temp_raw_label"] = picked["label"]
         await edit_message(
             query.message,
             _card_text(sess, first_time=False),
