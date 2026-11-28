@@ -1745,17 +1745,25 @@
 
     function renderTorFilesList() {
       const list = document.getElementById("tor-files-list");
+      list.style.maxHeight = "340px";
       list.innerHTML = "";
       state.torFilesData.forEach((f) => {
+        const parts = String(f.name || "").split("/");
+        const fileName = parts.pop() || f.name;
+        const folderPath = parts.length > 1 ? parts.slice(1).join("/") : "";
         const row = document.createElement("label");
         row.className = "dir-item";
         row.style.gap = "8px";
+        row.style.alignItems = "flex-start";
         row.innerHTML = `
-          <span style="display:flex;align-items:center;gap:8px;overflow:hidden;">
-            <input type="checkbox" class="tor-fchk" data-idx="${f.index}" ${f.selected ? "checked" : ""} />
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.name}</span>
+          <span style="display:flex;align-items:flex-start;gap:8px;flex:1;min-width:0;">
+            <input type="checkbox" class="tor-fchk" data-idx="${f.index}" style="margin-top:3px;flex-shrink:0;" ${f.selected ? "checked" : ""} />
+            <span style="word-break:break-word;white-space:normal;line-height:1.35;font-size:12.5px;">
+              ${folderPath ? `<span style="color:var(--hint);font-size:11px;display:block;">📁 ${folderPath}</span>` : ""}
+              ${fileName}
+            </span>
           </span>
-          <span style="color:var(--hint);font-size:11.5px;flex-shrink:0;">${f.size_str}</span>
+          <span style="color:var(--hint);font-size:11.5px;flex-shrink:0;margin-top:2px;">${f.size_str}</span>
         `;
         list.appendChild(row);
       });
