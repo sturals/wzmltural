@@ -54,6 +54,13 @@ from .users_settings import (
     send_user_settings,
 )
 from .ytdlp import ytdl, ytdl_leech
+from .smart_ytdl import (
+    smart_link_handler,
+    smart_init_cb,
+    smart_quality_cb,
+    smart_action_cb,
+    webapp_cmd,
+)
 
 __all__ = [
     "memory_stats",
@@ -131,4 +138,9 @@ __all__ = [
     "send_user_settings",
     "ytdl",
     "ytdl_leech",
+    "smart_link_handler",
+    "smart_init_cb",
+    "smart_quality_cb",
+    "smart_action_cb",
+    "webapp_cmd",
 ]

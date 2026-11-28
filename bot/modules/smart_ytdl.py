@@ -1,0 +1,565 @@
+from asyncio import Lock
+from html import escape
+from re import search as re_search
+from secrets import token_hex
+from time import time
+
+from pyrogram.enums import ButtonStyle, ChatType
+
+from .. import DOWNLOAD_DIR, LOGGER, bot_loop, user_data
+from ..core.config_manager import Config
+from ..core.tg_client import TgClient
+from ..helper.ext_utils.bot_utils import new_task, sync_to_async, update_user_ldata
+from ..helper.ext_utils.db_handler import database
+from ..helper.ext_utils.links_utils import (
+    is_gdrive_link,
+    is_magnet,
+    is_mega_link,
+    is_telegram_link,
+)
+from ..helper.ext_utils.status_utils import get_readable_file_size, get_readable_time
+from ..helper.ext_utils.task_manager import pre_task_check
+from ..helper.mirror_leech_utils.download_utils.yt_dlp_download import (
+    YoutubeDLHelper,
+    get_cookie_file,
+)
+from ..helper.telegram_helper.button_build import ButtonMaker
+from ..helper.telegram_helper.message_utils import (
+    auto_delete_message,
+    delete_message,
+    edit_message,
+    send_message,
+)
+from .ytdlp import YtDlp, extract_info
+
+_URL_RE = r"https?://[^\s<>\"']+"
+_SESSION_TTL = 7200
+
+QUALITY_PRESETS = {
+    "720p": {"label": "720p HD", "height": 720},
+    "1080p": {"label": "1080p FHD", "height": 1080},
+    "2k": {"label": "2K (1440p)", "height": 1440},
+    "4k": {"label": "4K (2160p)", "height": 2160},
+    "audio": {"label": "🎵 Аудио (MP3)", "height": 0},
+}
+
+SMART_SESSIONS: dict[str, dict] = {}
+_SESSIONS_LOCK = Lock()
+
+
+def _cleanup_sessions():
+    now = time()
+    expired = [
+        sid
+        for sid, sess in SMART_SESSIONS.items()
+        if now - sess.get("created_at", 0) > _SESSION_TTL
+    ]
+    for sid in expired:
+        SMART_SESSIONS.pop(sid, None)
+
+
+def get_user_preset(user_id: int) -> str | None:
+    preset = (user_data.get(user_id) or {}).get("SMART_DEFAULT_QUALITY")
+    return preset if preset in QUALITY_PRESETS else None
+
+
+def _build_ytdl_format(
+    preset_key: str,
+    audio_format_id: str | None = None,
+    embed_subs: bool = False,
+    subs_langs: list[str] | None = None,
+    base_opt: dict | None = None,
+) -> tuple[str, dict]:
+    opt = dict(base_opt) if isinstance(base_opt, dict) else {}
+    info = QUALITY_PRESETS.get(preset_key) or QUALITY_PRESETS["1080p"]
+    height = info["height"]
+
+    if preset_key == "audio":
+        qual = audio_format_id or "ba/b"
+        postprocessors = list(opt.get("postprocessors") or [])
+        postprocessors.append(
+            {
+                "key": "FFmpegExtractAudio",
+                "preferredcodec": "mp3",
+                "preferredquality": "320",
+            }
+        )
+        opt["postprocessors"] = postprocessors
+    elif audio_format_id:
+        qual = (
+            f"bv*[height<={height}]+{audio_format_id}"
+            f"/bv*+{audio_format_id}/b[height<={height}]"
+        )
+    else:
+        qual = (
+            f"bv*[height<={height}][ext=mp4]+ba[ext=m4a]"
+            f"/bv*[height<={height}]+ba/b[height<={height}]"
+        )
+
+    if subs_langs:
+        opt["writesubtitles"] = True
+        opt["writeautomaticsub"] = True
+        opt["subtitleslangs"] = subs_langs
+        if embed_subs and preset_key != "audio":
+            opt["embedsubtitles"] = True
+            postprocessors = list(opt.get("postprocessors") or [])
+            postprocessors.append({"key": "FFmpegEmbedSubtitle"})
+            opt["postprocessors"] = postprocessors
+
+    return qual, opt
+
+
+def _extract_audio_tracks(info: dict) -> list[dict]:
+    formats = info.get("formats") or []
+    tracks = []
+    seen = set()
+    for f in formats:
+        acodec = f.get("acodec")
+        vcodec = f.get("vcodec")
+        if not acodec or acodec == "none":
+            continue
+        if vcodec and vcodec != "none":
+            continue
+        fid = str(f.get("format_id") or "")
+        if not fid or fid in seen:
+            continue
+        seen.add(fid)
+        lang = f.get("language") or "und"
+        abr = f.get("abr") or f.get("tbr") or 0
+        ext = f.get("ext") or ""
+        note = f.get("format_note") or ""
+        size = f.get("filesize") or f.get("filesize_approx") or 0
+        tracks.append(
+            {
+                "id": fid,
+                "lang": lang,
+                "ext": ext,
+                "abr": round(abr) if abr else 0,
+                "note": note,
+                "size": get_readable_file_size(size) if size else "",
+            }
+        )
+    tracks.sort(key=lambda x: (x["lang"] == "und", -x["abr"]))
+    return tracks
+
+
+def _extract_subtitles(info: dict) -> list[dict]:
+    subs = {}
+    for src_key, is_auto in (("subtitles", False), ("automatic_captions", True)):
+        raw = info.get(src_key) or {}
+        if not isinstance(raw, dict):
+            continue
+        for lang, items in raw.items():
+            if lang not in subs:
+                name = ""
+                if isinstance(items, list) and items:
+                    name = items[0].get("name") or ""
+                subs[lang] = {
+                    "lang": lang,
+                    "name": name or lang,
+                    "auto": is_auto,
+                }
+    result = list(subs.values())
+    priority = {"ru": 0, "en": 1}
+    result.sort(key=lambda x: (x["auto"], priority.get(x["lang"], 99), x["lang"]))
+    return result[:40]
+
+
+def _extract_video_qualities(info: dict) -> list[str]:
+    formats = info.get("formats") or []
+    heights = {int(f["height"]) for f in formats if f.get("height")}
+    available = []
+    for key, meta in QUALITY_PRESETS.items():
+        if key == "audio":
+            available.append(key)
+        elif any(h <= meta["height"] for h in heights) or not heights:
+            available.append(key)
+    return available or list(QUALITY_PRESETS.keys())
+
+
+def serialize_session_for_tma(sid: str) -> dict | None:
+    sess = SMART_SESSIONS.get(sid)
+    if not sess:
+        return None
+    info = sess["info"]
+    uid = sess["user_id"]
+    preset = get_user_preset(uid) or "1080p"
+    active_q = sess.get("temp_quality") or preset
+    u_dict = user_data.get(uid) or {}
+    return {
+        "sid": sid,
+        "url": sess["url"],
+        "title": info.get("title") or "Без названия",
+        "uploader": info.get("uploader") or info.get("channel") or "",
+        "duration": info.get("duration") or 0,
+        "duration_str": get_readable_time(info.get("duration") or 0)
+        if info.get("duration")
+        else "",
+        "thumbnail": info.get("thumbnail") or "",
+        "is_playlist": "entries" in info,
+        "default_quality": preset,
+        "selected_quality": active_q,
+        "available_qualities": _extract_video_qualities(info),
+        "audio_tracks": _extract_audio_tracks(info),
+        "subtitles": _extract_subtitles(info),
+        "default_rclone_path": u_dict.get("RCLONE_PATH") or Config.RCLONE_PATH or "",
+    }
+
+
+def _card_text(sess: dict, first_time: bool = False) -> str:
+    info = sess["info"]
+    title = escape(str(info.get("title") or "Видео"))
+    uploader = escape(str(info.get("uploader") or info.get("channel") or ""))
+    dur = info.get("duration")
+    dur_str = get_readable_time(dur) if dur else "—"
+    is_pl = "entries" in info
+
+    lines = [f"🎬 <b>{title}</b>"]
+    meta_parts = []
+    if uploader:
+        meta_parts.append(f"👤 {uploader}")
+    if dur:
+        meta_parts.append(f"⏱ {dur_str}")
+    if is_pl:
+        meta_parts.append("📑 Плейлист")
+    if meta_parts:
+        lines.append(" • ".join(meta_parts))
+    lines.append("")
+
+    if first_time:
+        lines.append(
+            "👋 <b>Первый запуск!</b> Выберите качество по умолчанию.\n"
+            "Оно сохранится в базу, и в следующий раз загрузка будет в один тап."
+        )
+    else:
+        preset = get_user_preset(sess["user_id"]) or "1080p"
+        temp_q = sess.get("temp_quality")
+        active_key = temp_q or preset
+        active_label = QUALITY_PRESETS[active_key]["label"]
+        if temp_q:
+            lines.append(f"🎯 <b>Разовое качество:</b> {active_label}")
+        else:
+            lines.append(f"⚡ <b>Пресет по умолчанию:</b> {active_label}")
+        lines.append("Выберите действие:")
+
+    return "\n".join(lines)
+
+
+def _card_buttons(sess: dict, first_time: bool = False):
+    sid = sess["sid"]
+    buttons = ButtonMaker()
+    if first_time:
+        for key, meta in QUALITY_PRESETS.items():
+            buttons.data_button(meta["label"], f"smartinit {sid} {key}")
+        buttons.data_button("❌ Отмена", f"smartdl {sid} cancel", "footer")
+        return buttons.build_menu(2)
+
+    buttons.data_button(
+        "📥 Скачать и прислать",
+        f"smartdl {sid} leech",
+        style=ButtonStyle.PRIMARY,
+    )
+    buttons.data_button(
+        "☁️ Скачать и залить",
+        f"smartdl {sid} mirror",
+        style=ButtonStyle.SUCCESS,
+    )
+    buttons.data_button("🎚 Качество (разово)", f"smartq {sid} menu", "f_body")
+    base_url = (Config.BASE_URL or "").strip().rstrip("/")
+    if base_url.startswith("https://"):
+        buttons.web_app_button(
+            "⚙️ Виджет (аудио/субт/папка)",
+            f"{base_url}/webapp?sid={sid}",
+            "f_body",
+        )
+    buttons.data_button("❌ Отмена", f"smartdl {sid} cancel", "footer")
+    return buttons.build_menu(2, fb_cols=1)
+
+
+def _quality_once_buttons(sid: str):
+    buttons = ButtonMaker()
+    for key, meta in QUALITY_PRESETS.items():
+        buttons.data_button(meta["label"], f"smartq {sid} set {key}")
+    buttons.data_button("⬅️ Назад", f"smartq {sid} back", "footer")
+    return buttons.build_menu(2)
+
+
+async def launch_smart_ytdl(
+    sid: str,
+    mode: str,
+    quality: str | None = None,
+    audio_format_id: str | None = None,
+    subs_langs: list[str] | None = None,
+    embed_subs: bool = False,
+    rclone_path: str | None = None,
+) -> tuple[bool, str]:
+    sess = SMART_SESSIONS.get(sid)
+    if not sess:
+        return False, "Сессия ссылки истекла. Отправьте ссылку заново."
+
+    is_leech = mode == "leech"
+    if is_leech and Config.DISABLE_LEECH:
+        return False, "Leech отключён владельцем бота."
+    if not is_leech and Config.DISABLE_MIRROR:
+        return False, "Mirror отключён владельцем бота."
+
+    message = sess["message"]
+    status_msg = sess["status_msg"]
+    url = sess["url"]
+    info = sess["info"]
+    uid = sess["user_id"]
+
+    preset_key = quality or sess.get("temp_quality") or get_user_preset(uid) or "1080p"
+    if preset_key not in QUALITY_PRESETS:
+        preset_key = "1080p"
+
+    task = YtDlp(TgClient.bot, message, is_leech=is_leech)
+    task.link = url
+    task.source_url = url
+    if not is_leech and rclone_path:
+        task.up_dest = rclone_path
+
+    check_msg, check_button = await pre_task_check(message)
+    if check_msg:
+        await auto_delete_message(await send_message(message, check_msg, check_button))
+        return False, "Проверка перед запуском не пройдена."
+
+    path = f"{DOWNLOAD_DIR}{task.mid}"
+    await task.get_tag([""])
+
+    base_opt = task.user_dict.get("YT_DLP_OPTIONS") or Config.YT_DLP_OPTIONS
+    qual, opt = _build_ytdl_format(
+        preset_key,
+        audio_format_id=audio_format_id,
+        embed_subs=embed_subs,
+        subs_langs=subs_langs,
+        base_opt=base_opt if isinstance(base_opt, dict) else None,
+    )
+
+    try:
+        await task.before_start()
+    except Exception as e:
+        err = str(e)
+        await send_message(message, f"{task.tag} {err}")
+        return False, err
+
+    task._set_mode_engine()
+    playlist = "entries" in info
+
+    mode_label = "📥 Скачиваю и отправлю в Telegram" if is_leech else "☁️ Скачиваю и залью в облако"
+    q_label = QUALITY_PRESETS[preset_key]["label"]
+    try:
+        await edit_message(
+            status_msg,
+            f"🚀 <b>Задача запущена</b>\n"
+            f"<b>Режим:</b> {mode_label}\n"
+            f"<b>Качество:</b> {q_label}",
+        )
+    except Exception:
+        pass
+
+    ydl = YoutubeDLHelper(task)
+    bot_loop.create_task(ydl.add_download(path, qual, playlist, opt))
+    SMART_SESSIONS.pop(sid, None)
+    return True, "ok"
+
+
+@new_task
+async def smart_link_handler(client, message):
+    if Config.DISABLE_YTDLP:
+        return
+    text = (message.text or "").strip()
+    if not text or text.startswith("/"):
+        return
+
+    match = re_search(_URL_RE, text)
+    if not match:
+        return
+
+    url = match.group(0).rstrip(").,;]")
+    if (
+        is_telegram_link(url)
+        or is_magnet(url)
+        or is_gdrive_link(url)
+        or is_mega_link(url)
+    ):
+        return
+
+    # В групповых чатах не перехватываем случайные ссылки, только в ЛС
+    # (или можно оставить и в авторизованных чатах, если сообщение состоит в основном из ссылки)
+    if message.chat.type != ChatType.PRIVATE and len(text) > len(url) + 20:
+        return
+
+    user = message.from_user or message.sender_chat
+    if not user:
+        return
+    uid = user.id
+
+    status_msg = await send_message(message, "🔍 <b>Анализирую ссылку...</b>")
+    if not isinstance(status_msg, type(message)):
+        return
+
+    u_dict = user_data.get(uid) or {}
+    cookie_to_use = get_cookie_file(u_dict)
+    options = {
+        "usenetrc": True,
+        "cookiefile": cookie_to_use,
+        "playlist_items": "0",
+    }
+
+    try:
+        info = await sync_to_async(extract_info, url, options)
+    except Exception as e:
+        err = escape(str(e)[:250])
+        await edit_message(
+            status_msg,
+            f"❌ <b>Не удалось получить видео по ссылке:</b>\n<code>{err}</code>",
+        )
+        return
+
+    if not isinstance(info, dict):
+        await delete_message(status_msg)
+        return
+
+    async with _SESSIONS_LOCK:
+        _cleanup_sessions()
+        sid = token_hex(6)
+        sess = {
+            "sid": sid,
+            "user_id": uid,
+            "chat_id": message.chat.id,
+            "message": message,
+            "status_msg": status_msg,
+            "url": url,
+            "info": info,
+            "temp_quality": None,
+            "created_at": time(),
+        }
+        SMART_SESSIONS[sid] = sess
+
+    first_time = get_user_preset(uid) is None
+    await edit_message(
+        status_msg,
+        _card_text(sess, first_time=first_time),
+        _card_buttons(sess, first_time=first_time),
+    )
+
+
+@new_task
+async def smart_init_cb(client, query):
+    data = query.data.split()
+    if len(data) < 3:
+        await query.answer()
+        return
+    _, sid, qual_key = data[0], data[1], data[2]
+    sess = SMART_SESSIONS.get(sid)
+    if not sess:
+        await query.answer("Сессия истекла, отправьте ссылку заново.", show_alert=True)
+        return
+    if query.from_user.id != sess["user_id"]:
+        await query.answer("Это меню не для вас.", show_alert=True)
+        return
+    if qual_key not in QUALITY_PRESETS:
+        await query.answer("Неизвестное качество.", show_alert=True)
+        return
+
+    update_user_ldata(sess["user_id"], "SMART_DEFAULT_QUALITY", qual_key)
+    await database.update_user_data(sess["user_id"])
+    await query.answer(f"Сохранено по умолчанию: {QUALITY_PRESETS[qual_key]['label']}")
+    await edit_message(
+        query.message,
+        _card_text(sess, first_time=False),
+        _card_buttons(sess, first_time=False),
+    )
+
+
+@new_task
+async def smart_quality_cb(client, query):
+    data = query.data.split()
+    if len(data) < 3:
+        await query.answer()
+        return
+    _, sid, action = data[0], data[1], data[2]
+    sess = SMART_SESSIONS.get(sid)
+    if not sess:
+        await query.answer("Сессия истекла, отправьте ссылку заново.", show_alert=True)
+        return
+    if query.from_user.id != sess["user_id"]:
+        await query.answer("Это меню не для вас.", show_alert=True)
+        return
+
+    await query.answer()
+    if action == "menu":
+        await edit_message(
+            query.message,
+            "🎚 <b>Выберите качество только для этой ссылки</b>\n"
+            "<i>Основной пресет при этом не изменится:</i>",
+            _quality_once_buttons(sid),
+        )
+    elif action == "set" and len(data) >= 4:
+        qual_key = data[3]
+        if qual_key in QUALITY_PRESETS:
+            sess["temp_quality"] = qual_key
+        await edit_message(
+            query.message,
+            _card_text(sess, first_time=False),
+            _card_buttons(sess, first_time=False),
+        )
+    elif action == "back":
+        await edit_message(
+            query.message,
+            _card_text(sess, first_time=False),
+            _card_buttons(sess, first_time=False),
+        )
+
+
+@new_task
+async def smart_action_cb(client, query):
+    data = query.data.split()
+    if len(data) < 3:
+        await query.answer()
+        return
+    _, sid, action = data[0], data[1], data[2]
+    sess = SMART_SESSIONS.get(sid)
+    if not sess:
+        await query.answer("Сессия истекла, отправьте ссылку заново.", show_alert=True)
+        return
+    if query.from_user.id != sess["user_id"]:
+        await query.answer("Это меню не для вас.", show_alert=True)
+        return
+
+    if action == "cancel":
+        SMART_SESSIONS.pop(sid, None)
+        await query.answer("Отменено")
+        await edit_message(query.message, "❌ Загрузка отменена.")
+        return
+
+    if action in ("leech", "mirror"):
+        await query.answer("Запускаю загрузку...")
+        ok, err = await launch_smart_ytdl(sid, action)
+        if not ok:
+            await edit_message(query.message, f"❌ <b>Ошибка запуска:</b> {escape(err)}")
+
+
+@new_task
+async def webapp_cmd(client, message):
+    base_url = (Config.BASE_URL or "").strip().rstrip("/")
+    if not base_url.startswith("https://"):
+        await send_message(
+            message,
+            "⚠️ <b>Telegram Mini App требует HTTPS.</b>\n"
+            "Настройте <code>BASE_URL</code> с <code>https://</code> (например, через Cloudflare Tunnel или Nginx).",
+        )
+        return
+    buttons = ButtonMaker()
+    buttons.web_app_button(
+        "🚀 Открыть панель управления",
+        f"{base_url}/webapp",
+        style=ButtonStyle.PRIMARY,
+    )
+    await send_message(
+        message,
+        "🎛 <b>Панель управления загрузками</b>\n"
+        "Очередь задач, пресеты качества и настройки облака:",
+        buttons.build_menu(1),
+    )

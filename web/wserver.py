@@ -210,6 +210,10 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
+from web.tma_routes import router as tma_router
+
+app.include_router(tma_router)
+
 
 templates = Jinja2Templates(directory="web/templates/")
 

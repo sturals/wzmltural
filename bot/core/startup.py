@@ -415,7 +415,10 @@ async def load_configurations():
 
             access_pwd = token_bytes(32).hex()
             Config.WEB_ACCESS_PASSWORD = access_pwd
-        env = f"WEB_ACCESS_PASSWORD={access_pwd} "
+        env = f"WEB_ACCESS_PASSWORD={access_pwd} OWNER_ID={Config.OWNER_ID} "
+        from .tma_server import start_tma_server
+
+        await start_tma_server()
         bot_loop.create_task(cmd_exec(
             f"{env}gunicorn -k uvicorn.workers.UvicornWorker -w 1 web.wserver:app --bind 0.0.0.0:{PORT}",
             shell=True,

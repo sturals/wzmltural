@@ -1,0 +1,168 @@
+from hashlib import sha256
+from hmac import compare_digest, new as hmac_new
+from importlib import import_module
+from json import loads
+from os import environ
+from time import time
+from urllib.parse import parse_qsl, quote
+
+from aiohttp.client_exceptions import ClientError
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.templating import Jinja2Templates
+
+router = APIRouter()
+templates = Jinja2Templates(directory="web/templates/")
+
+BOT_API_PORT = environ.get("BOT_API_PORT", "") or "8092"
+BOT_API_BASE = f"http://127.0.0.1:{BOT_API_PORT}"
+_INIT_DATA_TTL = 86400
+
+
+def _load_tma_config():
+    try:
+        cfg = import_module("config")
+    except ModuleNotFoundError:
+        cfg = None
+    bot_token = environ.get("BOT_TOKEN", "") or (
+        getattr(cfg, "BOT_TOKEN", "") if cfg else ""
+    )
+    access_pwd = environ.get("WEB_ACCESS_PASSWORD", "") or (
+        getattr(cfg, "WEB_ACCESS_PASSWORD", "") if cfg else ""
+    )
+    owner_raw = environ.get("OWNER_ID", "") or (
+        getattr(cfg, "OWNER_ID", 0) if cfg else 0
+    )
+    try:
+        owner_id = int(owner_raw or 0)
+    except (TypeError, ValueError):
+        owner_id = 0
+    return str(bot_token).strip(), str(access_pwd).strip(), owner_id
+
+
+def verify_telegram_init_data(init_data: str) -> int:
+    if not init_data:
+        raise HTTPException(status_code=401, detail="Missing Telegram initData")
+
+    bot_token, _, owner_id = _load_tma_config()
+    if not bot_token:
+        raise HTTPException(status_code=500, detail="BOT_TOKEN not configured")
+
+    parsed = dict(parse_qsl(init_data, keep_blank_values=True))
+    received_hash = parsed.pop("hash", "")
+    if not received_hash:
+        raise HTTPException(status_code=401, detail="Missing initData hash")
+
+    auth_date = int(parsed.get("auth_date") or 0)
+    if not auth_date or abs(time() - auth_date) > _INIT_DATA_TTL:
+        raise HTTPException(status_code=401, detail="initData expired")
+
+    data_check = "\n".join(f"{k}={v}" for k, v in sorted(parsed.items()))
+    secret_key = hmac_new(b"WebAppData", bot_token.encode("utf-8"), sha256).digest()
+    expected_hash = hmac_new(
+        secret_key, data_check.encode("utf-8"), sha256
+    ).hexdigest()
+
+    if not compare_digest(expected_hash, received_hash):
+        raise HTTPException(status_code=403, detail="Invalid Telegram signature")
+
+    try:
+        user_obj = loads(parsed.get("user") or "{}")
+        uid = int(user_obj.get("id") or 0)
+    except (TypeError, ValueError):
+        uid = 0
+
+    if not uid:
+        raise HTTPException(status_code=403, detail="Missing Telegram user")
+
+    if owner_id and uid != owner_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    return uid
+
+
+def _require_uid(request: Request) -> int:
+    init_data = request.headers.get("X-Telegram-Init-Data", "")
+    return verify_telegram_init_data(init_data)
+
+
+async def _proxy_bot(method: str, path: str, json_body: dict | None = None):
+    import web.wserver as ws
+
+    _, access_pwd, _ = _load_tma_config()
+    headers = {"X-Internal-Secret": access_pwd}
+    session = ws.http_session
+    if session is None:
+        raise HTTPException(status_code=503, detail="Web session not ready")
+    try:
+        async with session.request(
+            method, f"{BOT_API_BASE}{path}", json=json_body, headers=headers
+        ) as resp:
+            data = await resp.json(content_type=None)
+            return JSONResponse(data, status_code=resp.status)
+    except (ClientError, TimeoutError):
+        raise HTTPException(status_code=503, detail="Bot backend unavailable")
+
+
+@router.get("/webapp", response_class=HTMLResponse)
+async def webapp_page(request: Request):
+    return templates.TemplateResponse(request, "webapp.html")
+
+
+@router.get("/api/tma/session")
+async def tma_session(request: Request, sid: str = ""):
+    uid = _require_uid(request)
+    if not sid:
+        raise HTTPException(status_code=400, detail="Missing sid")
+    return await _proxy_bot("GET", f"/internal/session/{quote(sid, safe='')}?uid={uid}")
+
+
+@router.get("/api/tma/user")
+async def tma_user(request: Request):
+    uid = _require_uid(request)
+    return await _proxy_bot("GET", f"/internal/user?uid={uid}")
+
+
+@router.get("/api/tma/rclone/remotes")
+async def tma_rclone_remotes(request: Request):
+    uid = _require_uid(request)
+    return await _proxy_bot("GET", f"/internal/rclone/remotes?uid={uid}")
+
+
+@router.get("/api/tma/rclone/dirs")
+async def tma_rclone_dirs(request: Request, remote: str = "", path: str = ""):
+    uid = _require_uid(request)
+    return await _proxy_bot(
+        "GET",
+        f"/internal/rclone/dirs?uid={uid}&remote={quote(remote, safe='')}&path={quote(path, safe='')}",
+    )
+
+
+@router.get("/api/tma/queue")
+async def tma_queue(request: Request):
+    uid = _require_uid(request)
+    return await _proxy_bot("GET", f"/internal/queue?uid={uid}")
+
+
+@router.post("/api/tma/task/cancel")
+async def tma_task_cancel(request: Request):
+    uid = _require_uid(request)
+    body = await request.json()
+    body["uid"] = uid
+    return await _proxy_bot("POST", "/internal/task/cancel", json_body=body)
+
+
+@router.post("/api/tma/preset")
+async def tma_preset(request: Request):
+    uid = _require_uid(request)
+    body = await request.json()
+    body["uid"] = uid
+    return await _proxy_bot("POST", "/internal/preset", json_body=body)
+
+
+@router.post("/api/tma/start")
+async def tma_start(request: Request):
+    uid = _require_uid(request)
+    body = await request.json()
+    body["uid"] = uid
+    return await _proxy_bot("POST", "/internal/start", json_body=body)
