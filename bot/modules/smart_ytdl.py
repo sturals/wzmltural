@@ -314,10 +314,32 @@ async def launch_smart_ytdl(
         preset_key = "1080p"
 
     task = YtDlp(TgClient.bot, message, is_leech=is_leech)
+    task.select = False
+    task.name = ""
+    task.up_dest = rclone_path if (not is_leech and rclone_path) else ""
+    task.dump_dest = ""
+    task.category = ""
+    task.rc_flags = ""
     task.link = url
     task.source_url = url
-    if not is_leech and rclone_path:
-        task.up_dest = rclone_path
+    task.compress = False
+    task.thumb = ""
+    task.split_size = 0
+    task.sample_video = False
+    task.screen_shots = False
+    task.force_run = False
+    task.force_download = False
+    task.force_upload = False
+    task.convert_audio = ""
+    task.convert_video = ""
+    task.name_swap = ""
+    task.hybrid_leech = False
+    task.thumbnail_layout = ""
+    task.as_doc = False
+    task.as_med = False
+    task.folder_name = ""
+    task.bot_trans = False
+    task.user_trans = False
 
     check_msg, check_button = await pre_task_check(message)
     if check_msg:
