@@ -25,12 +25,18 @@ async def sync_menu_button(url: str | None = None):
             return
         if _LAST_MENU_URL == target:
             return
-        await TgClient.bot.set_chat_menu_button(
-            menu_button=MenuButtonWebApp(
-                text="Студия",
-                web_app=WebAppInfo(url=f"{target}/webapp"),
-            )
+        menu_btn = MenuButtonWebApp(
+            text="Студия",
+            web_app=WebAppInfo(url=f"{target}/webapp"),
         )
+        await TgClient.bot.set_chat_menu_button(menu_button=menu_btn)
+        if Config.OWNER_ID:
+            try:
+                await TgClient.bot.set_chat_menu_button(
+                    chat_id=Config.OWNER_ID, menu_button=menu_btn
+                )
+            except Exception:
+                pass
         _LAST_MENU_URL = target
         LOGGER.info(f"MenuButtonWebApp updated -> {target}/webapp")
     except Exception as e:
