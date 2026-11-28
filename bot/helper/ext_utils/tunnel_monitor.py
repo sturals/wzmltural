@@ -9,6 +9,32 @@ from ...core.config_manager import Config
 
 
 TUNNEL_URL_FILE = environ.get("TUNNEL_URL_FILE", "/data/tunnel_url.txt")
+_LAST_MENU_URL = ""
+
+
+async def sync_menu_button(url: str | None = None):
+    global _LAST_MENU_URL
+    target = (url or Config.BASE_URL or "").strip().rstrip("/")
+    if not target.startswith("https://"):
+        return
+    try:
+        from pyrogram.types import MenuButtonWebApp, WebAppInfo
+        from ...core.tg_client import TgClient
+
+        if TgClient.bot is None:
+            return
+        if _LAST_MENU_URL == target:
+            return
+        await TgClient.bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(
+                text="Студия",
+                web_app=WebAppInfo(url=f"{target}/webapp"),
+            )
+        )
+        _LAST_MENU_URL = target
+        LOGGER.info(f"MenuButtonWebApp updated -> {target}/webapp")
+    except Exception as e:
+        LOGGER.warning(f"MenuButtonWebApp update failed: {e}")
 
 
 async def _read_tunnel_url():
@@ -31,6 +57,8 @@ async def _tunnel_monitor_loop():
             if url and Config.BASE_URL != url:
                 Config.BASE_URL = url
                 LOGGER.info(f"tunnel_monitor: BASE_URL = {url}")
+            if Config.BASE_URL and _LAST_MENU_URL != Config.BASE_URL.rstrip("/"):
+                await sync_menu_button(Config.BASE_URL)
         except Exception as e:
             LOGGER.error(f"tunnel_monitor: {e}")
         await sleep(5)
@@ -41,6 +69,7 @@ async def apply_tunnel_url_once():
     if url:
         Config.BASE_URL = url
         LOGGER.info(f"tunnel_monitor: initial BASE_URL = {url}")
+        await sync_menu_button(url)
     return url
 
 

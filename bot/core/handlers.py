@@ -534,3 +534,7 @@ async def add_handlers():
                 if cmds is not None
             ]
         )
+
+    from ..helper.ext_utils.tunnel_monitor import sync_menu_button
+
+    await sync_menu_button()
