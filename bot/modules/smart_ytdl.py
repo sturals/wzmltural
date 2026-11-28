@@ -69,10 +69,12 @@ def _build_ytdl_format(
     embed_subs: bool = False,
     subs_langs: list[str] | None = None,
     base_opt: dict | None = None,
+    prefer_h264: bool = False,
 ) -> tuple[str, dict]:
     opt = dict(base_opt) if isinstance(base_opt, dict) else {}
     info = QUALITY_PRESETS.get(preset_key) or QUALITY_PRESETS["1080p"]
     height = info["height"]
+    use_avc = prefer_h264 and 0 < height <= 1080
 
     if preset_key == "audio":
         qual = audio_format_id or "ba/b"
@@ -86,10 +88,25 @@ def _build_ytdl_format(
         )
         opt["postprocessors"] = postprocessors
     elif audio_format_id:
+        if use_avc:
+            qual = (
+                f"bv*[height<={height}][vcodec^=avc1]+{audio_format_id}"
+                f"/bv*[height<={height}]+{audio_format_id}"
+                f"/bv*+{audio_format_id}/b[height<={height}]"
+            )
+            opt.setdefault("merge_output_format", "mp4")
+        else:
+            qual = (
+                f"bv*[height<={height}]+{audio_format_id}"
+                f"/bv*+{audio_format_id}/b[height<={height}]"
+            )
+    elif use_avc:
         qual = (
-            f"bv*[height<={height}]+{audio_format_id}"
-            f"/bv*+{audio_format_id}/b[height<={height}]"
+            f"bv*[height<={height}][vcodec^=avc1][ext=mp4]+ba[ext=m4a]"
+            f"/bv*[height<={height}][ext=mp4]+ba[ext=m4a]"
+            f"/bv*[height<={height}]+ba/b[height<={height}]"
         )
+        opt.setdefault("merge_output_format", "mp4")
     else:
         qual = (
             f"bv*[height<={height}][ext=mp4]+ba[ext=m4a]"
@@ -356,6 +373,7 @@ async def launch_smart_ytdl(
         embed_subs=embed_subs,
         subs_langs=subs_langs,
         base_opt=base_opt if isinstance(base_opt, dict) else None,
+        prefer_h264=is_leech,
     )
 
     try:
