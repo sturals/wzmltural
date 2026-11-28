@@ -119,6 +119,8 @@ def _build_ytdl_format(
         opt["writesubtitles"] = True
         opt["writeautomaticsub"] = True
         opt["subtitleslangs"] = subs_langs
+        opt.setdefault("sleep_interval_subtitles", 3)
+        opt.setdefault("subtitlesformat", "srt/vtt/best")
         if embed_subs and preset_key != "audio":
             opt["embedsubtitles"] = True
             postprocessors = list(opt.get("postprocessors") or [])
@@ -447,6 +449,8 @@ async def launch_smart_ytdl(
             opt["writesubtitles"] = True
             opt["writeautomaticsub"] = True
             opt["subtitleslangs"] = subs_langs
+            opt.setdefault("sleep_interval_subtitles", 3)
+            opt.setdefault("subtitlesformat", "srt/vtt/best")
             if embed_subs:
                 opt["embedsubtitles"] = True
                 pp = list(opt.get("postprocessors") or [])
