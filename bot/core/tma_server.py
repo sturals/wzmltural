@@ -233,6 +233,152 @@ async def handle_start(request: web.Request):
     return web.json_response({"ok": True})
 
 
+_USER_BOOL_KEYS = frozenset(
+    {
+        "AS_DOCUMENT",
+        "MEDIA_GROUP",
+        "EQUAL_SPLITS",
+        "STOP_DUPLICATE",
+        "USER_TOKENS",
+        "USE_DEFAULT_COOKIE",
+    }
+)
+_USER_STR_KEYS = frozenset(
+    {
+        "DEFAULT_UPLOAD",
+        "RCLONE_PATH",
+        "GDRIVE_ID",
+        "LEECH_PREFIX",
+        "LEECH_SUFFIX",
+        "LEECH_CAPTION",
+        "LEECH_DUMP_CHAT",
+        "SMART_DEFAULT_QUALITY",
+    }
+)
+_USER_INT_KEYS = frozenset({"LEECH_SPLIT_SIZE"})
+
+_BOT_BOOL_KEYS = frozenset(
+    {
+        "AS_DOCUMENT",
+        "STOP_DUPLICATE",
+        "SHOW_CLOUD_LINK",
+        "USE_SERVICE_ACCOUNTS",
+        "IS_TEAM_DRIVE",
+        "BOT_PM",
+        "DELETE_LINKS",
+        "DISABLE_YTDLP",
+        "DISABLE_LEECH",
+        "DISABLE_MIRROR",
+        "DISABLE_TORRENTS",
+    }
+)
+_BOT_STR_KEYS = frozenset(
+    {
+        "DEFAULT_UPLOAD",
+        "RCLONE_PATH",
+        "RCLONE_SERVE_URL",
+        "GDRIVE_ID",
+    }
+)
+_BOT_INT_KEYS = frozenset(
+    {
+        "RCLONE_SERVE_PORT",
+        "BOT_MAX_TASKS",
+        "STATUS_LIMIT",
+        "LEECH_SPLIT_SIZE",
+        "YTDLP_LIMIT",
+    }
+)
+
+
+async def handle_get_settings(request: web.Request):
+    uid = int(request.query.get("uid") or 0)
+    if not _is_uid_allowed(uid):
+        return web.json_response({"error": "Unauthorized user"}, status=403)
+    u_dict = user_data.get(uid) or {}
+    user_settings = {
+        **{k: bool(u_dict.get(k, False)) for k in _USER_BOOL_KEYS},
+        **{k: str(u_dict.get(k, "") or "") for k in _USER_STR_KEYS},
+        **{k: int(u_dict.get(k, 0) or 0) for k in _USER_INT_KEYS},
+    }
+    if not user_settings["SMART_DEFAULT_QUALITY"]:
+        user_settings["SMART_DEFAULT_QUALITY"] = get_user_preset(uid) or "1080p"
+
+    bot_settings = None
+    if uid == Config.OWNER_ID:
+        bot_settings = {
+            **{k: bool(getattr(Config, k, False)) for k in _BOT_BOOL_KEYS},
+            **{k: str(getattr(Config, k, "") or "") for k in _BOT_STR_KEYS},
+            **{k: int(getattr(Config, k, 0) or 0) for k in _BOT_INT_KEYS},
+        }
+
+    return web.json_response(
+        {
+            "is_owner": uid == Config.OWNER_ID,
+            "user_settings": user_settings,
+            "bot_settings": bot_settings,
+        }
+    )
+
+
+async def handle_save_user_settings(request: web.Request):
+    body = await request.json()
+    uid = int(body.get("uid") or 0)
+    if not _is_uid_allowed(uid):
+        return web.json_response({"error": "Unauthorized user"}, status=403)
+    values = body.get("values") or {}
+    if not isinstance(values, dict):
+        return web.json_response({"error": "Invalid values"}, status=400)
+
+    for k, v in values.items():
+        if k in _USER_BOOL_KEYS:
+            update_user_ldata(uid, k, bool(v))
+        elif k in _USER_STR_KEYS:
+            if k == "SMART_DEFAULT_QUALITY" and v not in QUALITY_PRESETS:
+                continue
+            update_user_ldata(uid, k, str(v or "").strip())
+        elif k in _USER_INT_KEYS:
+            try:
+                update_user_ldata(uid, k, max(0, int(v or 0)))
+            except (TypeError, ValueError):
+                continue
+
+    await database.update_user_data(uid)
+    return web.json_response({"ok": True})
+
+
+async def handle_save_bot_settings(request: web.Request):
+    body = await request.json()
+    uid = int(body.get("uid") or 0)
+    if uid != Config.OWNER_ID:
+        return web.json_response({"error": "Owner only"}, status=403)
+    values = body.get("values") or {}
+    if not isinstance(values, dict):
+        return web.json_response({"error": "Invalid values"}, status=400)
+
+    updates = {}
+    for k, v in values.items():
+        if k in _BOT_BOOL_KEYS:
+            val = bool(v)
+            Config.set(k, val)
+            updates[k] = val
+        elif k in _BOT_STR_KEYS:
+            val = str(v or "").strip()
+            Config.set(k, val)
+            updates[k] = val
+        elif k in _BOT_INT_KEYS:
+            try:
+                val = max(0, int(v or 0))
+            except (TypeError, ValueError):
+                continue
+            Config.set(k, val)
+            updates[k] = val
+
+    if updates:
+        await database.update_config(updates)
+    return web.json_response({"ok": True})
+
+
 async def start_tma_server():
     global _runner
     if _runner is not None:
@@ -247,6 +393,9 @@ async def start_tma_server():
     app.router.add_post("/internal/task/cancel", handle_task_cancel)
     app.router.add_post("/internal/preset", handle_preset)
     app.router.add_post("/internal/start", handle_start)
+    app.router.add_get("/internal/settings", handle_get_settings)
+    app.router.add_post("/internal/settings/user", handle_save_user_settings)
+    app.router.add_post("/internal/settings/bot", handle_save_bot_settings)
 
     _runner = web.AppRunner(app)
     await _runner.setup()

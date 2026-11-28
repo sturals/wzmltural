@@ -25,13 +25,46 @@
       background: var(--bg);
       color: var(--text);
       padding: 12px 14px 86px;
-      line-height: 1.4;
+      line-height: 1.45;
       -webkit-tap-highlight-color: transparent;
     }
 
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .brand {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    .lang-switch {
+      display: inline-flex;
+      background: var(--sec-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: var(--hint);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .lang-btn.active {
+      background: var(--btn);
+      color: var(--btn-text);
+    }
+
     .tabs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      display: flex;
       gap: 6px;
       background: var(--sec-bg);
       padding: 4px;
@@ -40,15 +73,17 @@
       border: 1px solid var(--border);
     }
     .tab-btn {
+      flex: 1;
       border: none;
       background: transparent;
       color: var(--hint);
-      padding: 9px 6px;
+      padding: 9px 4px;
       border-radius: 9px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.15s ease;
+      white-space: nowrap;
     }
     .tab-btn.active {
       background: var(--btn);
@@ -91,11 +126,11 @@
     }
 
     .section-label {
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 11px;
+      font-weight: 700;
       color: var(--hint);
       text-transform: uppercase;
-      letter-spacing: 0.4px;
+      letter-spacing: 0.5px;
       margin-bottom: 8px;
     }
 
@@ -131,7 +166,7 @@
       border: 1px solid var(--border);
       background: var(--bg);
       color: var(--text);
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 500;
       cursor: pointer;
     }
@@ -141,7 +176,7 @@
       border-color: var(--btn);
     }
 
-    select, input[type="text"] {
+    select, input[type="text"], input[type="search"] {
       width: 100%;
       padding: 10px 12px;
       border-radius: 10px;
@@ -239,6 +274,62 @@
       gap: 8px;
     }
 
+    .cmd-cat-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin: 14px 0 8px;
+      color: var(--text);
+    }
+    .cmd-card {
+      background: var(--sec-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 8px;
+    }
+    .cmd-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .cmd-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--btn);
+      background: rgba(59, 130, 246, 0.14);
+      padding: 3px 8px;
+      border-radius: 7px;
+    }
+    .cmd-copy {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .cmd-desc {
+      font-size: 13px;
+      color: var(--text);
+      margin-bottom: 5px;
+    }
+    .cmd-usage {
+      font-size: 12px;
+      color: var(--hint);
+    }
+    .cmd-usage code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: var(--bg);
+      padding: 1px 5px;
+      border-radius: 5px;
+      color: var(--text);
+    }
+
     .footer-bar {
       position: fixed;
       left: 0; right: 0; bottom: 0;
@@ -266,16 +357,102 @@
       padding: 28px 12px;
       font-size: 13px;
     }
+    .subtabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .subtab-btn {
+      padding: 8px 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--sec-bg);
+      color: var(--hint);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .subtab-btn.active {
+      background: var(--btn);
+      color: var(--btn-text);
+      border-color: var(--btn);
+    }
+    .set-row {
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .set-row:last-child { border-bottom: none; }
+    .set-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .set-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .set-key {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--hint);
+    }
+    .set-desc {
+      font-size: 12px;
+      color: var(--hint);
+      margin-top: 4px;
+      margin-bottom: 6px;
+    }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 24px;
+      transition: 0.2s;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    .switch input:checked + .slider { background: var(--btn); }
+    .switch input:checked + .slider:before { transform: translateX(20px); }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div id="toast" class="toast"></div>
 
+  <div class="topbar">
+    <div class="brand">⚡ WZML-X Studio</div>
+    <div class="lang-switch">
+      <button id="lang-ru" class="lang-btn" onclick="setLang('ru')">🇷🇺 RU</button>
+      <button id="lang-en" class="lang-btn" onclick="setLang('en')">🇬🇧 EN</button>
+    </div>
+  </div>
+
   <div class="tabs">
-    <button id="tab-dl-btn" class="tab-btn" onclick="switchTab('dl')">🎬 Загрузка</button>
-    <button id="tab-q-btn" class="tab-btn" onclick="switchTab('queue')">📋 Очередь</button>
-    <button id="tab-cfg-btn" class="tab-btn" onclick="switchTab('cfg')">⚙️ Пресеты</button>
+    <button id="tab-dl-btn" class="tab-btn" onclick="switchTab('dl')"></button>
+    <button id="tab-q-btn" class="tab-btn" onclick="switchTab('queue')"></button>
+    <button id="tab-cmd-btn" class="tab-btn" onclick="switchTab('cmds')"></button>
+    <button id="tab-cfg-btn" class="tab-btn" onclick="switchTab('cfg')"></button>
   </div>
 
   <!-- TAB: DOWNLOAD -->
@@ -284,52 +461,50 @@
       <div class="video-head">
         <img id="v-thumb" class="thumb" src="" alt="" />
         <div>
-          <div id="v-title" class="video-title">Загрузка информации...</div>
+          <div id="v-title" class="video-title">...</div>
           <div id="v-meta" class="video-meta"></div>
         </div>
       </div>
     </div>
 
     <div class="card">
-      <div class="section-label">Куда сохранить</div>
+      <div class="section-label" data-i18n="save_to"></div>
       <div class="seg">
-        <button id="mode-leech" class="seg-btn active" onclick="setMode('leech')">📥 В Telegram</button>
-        <button id="mode-mirror" class="seg-btn" onclick="setMode('mirror')">☁️ В облако</button>
+        <button id="mode-leech" class="seg-btn active" onclick="setMode('leech')" data-i18n="mode_tg"></button>
+        <button id="mode-mirror" class="seg-btn" onclick="setMode('mirror')" data-i18n="mode_cloud"></button>
       </div>
     </div>
 
     <div class="card">
-      <div class="section-label">Качество (только для этой ссылки)</div>
+      <div class="section-label" data-i18n="quality_once"></div>
       <div id="dl-qualities" class="pills"></div>
     </div>
 
     <div class="card" id="audio-card">
-      <div class="section-label">Аудиодорожка</div>
-      <select id="audio-select">
-        <option value="">Авто (лучшая)</option>
-      </select>
+      <div class="section-label" data-i18n="audio_track"></div>
+      <select id="audio-select"></select>
     </div>
 
     <div class="card" id="subs-card">
-      <div class="section-label">Субтитры</div>
+      <div class="section-label" data-i18n="subtitles"></div>
       <div id="subs-pills" class="pills"></div>
       <label class="row-check">
         <input type="checkbox" id="embed-subs" />
-        <span>Вшить субтитры в видео (FFmpeg)</span>
+        <span data-i18n="embed_subs"></span>
       </label>
     </div>
 
     <div class="card hidden" id="cloud-card">
-      <div class="section-label">Папка в облаке (разово)</div>
+      <div class="section-label" data-i18n="cloud_once"></div>
       <input id="dl-rclone-input" type="text" placeholder="remote:folder/subfolder" />
-      <div style="margin-top:8px; display:flex; gap:8px;">
-        <button class="btn btn-outline" onclick="openBrowser('dl')">📁 Обзор rclone</button>
+      <div style="margin-top:8px;">
+        <button class="btn btn-outline" onclick="openBrowser('dl')" data-i18n="browse_rclone"></button>
       </div>
       <div id="dl-browser" class="hidden"></div>
     </div>
 
     <div class="footer-bar">
-      <button id="start-btn" class="btn" onclick="startDownload()">🚀 Запустить загрузку</button>
+      <button id="start-btn" class="btn" onclick="startDownload()" data-i18n="start_dl"></button>
     </div>
   </div>
 
@@ -337,30 +512,57 @@
   <div id="pane-queue" class="hidden">
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <div class="section-label" style="margin:0;">Активные и ожидающие</div>
-        <button class="pill" style="padding:5px 10px; font-size:12px;" onclick="loadQueue()">↻ Обновить</button>
+        <div class="section-label" style="margin:0;" data-i18n="active_tasks"></div>
+        <button class="pill" style="padding:5px 10px; font-size:12px;" onclick="loadQueue()" data-i18n="refresh"></button>
       </div>
-      <div id="queue-list"><div class="empty">Загрузка...</div></div>
+      <div id="queue-list"></div>
     </div>
   </div>
 
-  <!-- TAB: PRESETS -->
+  <!-- TAB: COMMANDS -->
+  <div id="pane-cmds" class="hidden">
+    <div class="card" style="padding:10px 12px;">
+      <input id="cmd-search" type="search" oninput="renderCommands()" />
+      <div id="cmd-cat-pills" class="pills" style="margin-top:9px;"></div>
+    </div>
+    <div id="cmd-list"></div>
+  </div>
+
+  <!-- TAB: PRESETS & SETTINGS -->
   <div id="pane-cfg" class="hidden">
-    <div class="card">
-      <div class="section-label">Качество по умолчанию</div>
-      <div id="cfg-qualities" class="pills"></div>
+    <div class="subtabs">
+      <button id="sub-presets-btn" class="subtab-btn active" onclick="switchCfgSub('presets')" data-i18n="sub_presets"></button>
+      <button id="sub-user-btn" class="subtab-btn" onclick="switchCfgSub('user')" data-i18n="sub_user"></button>
+      <button id="sub-bot-btn" class="subtab-btn hidden" onclick="switchCfgSub('bot')" data-i18n="sub_bot"></button>
     </div>
 
-    <div class="card">
-      <div class="section-label">Папка облака по умолчанию (RCLONE_PATH)</div>
-      <input id="cfg-rclone-input" type="text" placeholder="gdrive:Videos" />
-      <div style="margin-top:8px;">
-        <button class="btn btn-outline" onclick="openBrowser('cfg')">📁 Выбрать из rclone</button>
+    <div id="cfg-sub-presets">
+      <div class="card">
+        <div class="section-label" data-i18n="default_quality"></div>
+        <div id="cfg-qualities" class="pills"></div>
       </div>
-      <div id="cfg-browser" class="hidden"></div>
+
+      <div class="card">
+        <div class="section-label" data-i18n="default_rclone"></div>
+        <input id="cfg-rclone-input" type="text" placeholder="gdrive:Videos" />
+        <div style="margin-top:8px;">
+          <button class="btn btn-outline" onclick="openBrowser('cfg')" data-i18n="pick_rclone"></button>
+        </div>
+        <div id="cfg-browser" class="hidden"></div>
+      </div>
+
+      <button class="btn" onclick="savePresets()" data-i18n="save_presets"></button>
     </div>
 
-    <button class="btn" onclick="savePresets()">💾 Сохранить пресеты</button>
+    <div id="cfg-sub-user" class="hidden">
+      <div class="card" id="user-settings-list"></div>
+      <button class="btn" onclick="saveUserSettings()" data-i18n="save_user_cfg"></button>
+    </div>
+
+    <div id="cfg-sub-bot" class="hidden">
+      <div class="card" id="bot-settings-list"></div>
+      <button class="btn" onclick="saveBotSettings()" data-i18n="save_bot_cfg"></button>
+    </div>
   </div>
 
   <script>
@@ -374,32 +576,360 @@
     const sid = params.get("sid") || "";
     const initData = tg ? tg.initData : "";
 
+    const defaultLang = (() => {
+      const saved = localStorage.getItem("wz_lang");
+      if (saved === "ru" || saved === "en") return saved;
+      const tgLang = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code) || "ru";
+      return tgLang.startsWith("en") ? "en" : "ru";
+    })();
+
+    const I18N = {
+      ru: {
+        tab_dl: "🎬 Загрузка",
+        tab_q: "📋 Очередь",
+        tab_cmds: "🧭 Команды",
+        tab_cfg: "⚙️ Настройки",
+        sub_presets: "🎯 Пресеты",
+        sub_user: "👤 Личные",
+        sub_bot: "🤖 Бот",
+        save_user_cfg: "💾 Сохранить личные настройки",
+        save_bot_cfg: "💾 Сохранить настройки бота",
+        settings_saved: "✅ Настройки сохранены в базу",
+        save_to: "Куда сохранить",
+        mode_tg: "📥 В Telegram",
+        mode_cloud: "☁️ В облако",
+        quality_once: "Качество (только для этой ссылки)",
+        audio_track: "Аудиодорожка",
+        audio_auto: "Авто (лучшая)",
+        subtitles: "Субтитры",
+        embed_subs: "Вшить субтитры в видео (FFmpeg)",
+        cloud_once: "Папка в облаке (разово)",
+        browse_rclone: "📁 Обзор rclone",
+        start_dl: "🚀 Запустить загрузку",
+        starting: "Запускаю...",
+        started: "🚀 Загрузка запущена!",
+        active_tasks: "Активные и ожидающие",
+        refresh: "↻ Обновить",
+        queue_empty: "Очередь пуста",
+        cancel: "Отмена",
+        cancelled: "Отменено",
+        default_quality: "Качество по умолчанию",
+        default_rclone: "Папка облака по умолчанию (RCLONE_PATH)",
+        pick_rclone: "📁 Выбрать из rclone",
+        save_presets: "💾 Сохранить пресеты",
+        presets_saved: "✅ Пресеты сохранены",
+        search_cmd: "🔍 Поиск команды или описания...",
+        all_cats: "Все",
+        copy: "📋 Копировать",
+        copied: "✅ Скопировано",
+        usage_lbl: "Как использовать:",
+        rclone_empty: "rclone.conf не найден или пуст",
+        rclone_loading: "Загрузка rclone...",
+        dirs_loading: "Читаю папки...",
+        pick_this_dir: "✅ Выбрать:",
+        back: "⬅️ Назад",
+        audio_label: "🎵 Аудио (MP3)",
+      },
+      en: {
+        tab_dl: "🎬 Download",
+        tab_q: "📋 Queue",
+        tab_cmds: "🧭 Commands",
+        tab_cfg: "⚙️ Settings",
+        sub_presets: "🎯 Presets",
+        sub_user: "👤 User",
+        sub_bot: "🤖 Bot",
+        save_user_cfg: "💾 Save User Settings",
+        save_bot_cfg: "💾 Save Bot Settings",
+        settings_saved: "✅ Settings saved to DB",
+        save_to: "Destination",
+        mode_tg: "📥 To Telegram",
+        mode_cloud: "☁️ To Cloud",
+        quality_once: "Quality (this link only)",
+        audio_track: "Audio Track",
+        audio_auto: "Auto (best)",
+        subtitles: "Subtitles",
+        embed_subs: "Embed subtitles into video (FFmpeg)",
+        cloud_once: "Cloud Folder (one-time)",
+        browse_rclone: "📁 Browse rclone",
+        start_dl: "🚀 Start Download",
+        starting: "Starting...",
+        started: "🚀 Download started!",
+        active_tasks: "Active & Queued Tasks",
+        refresh: "↻ Refresh",
+        queue_empty: "Queue is empty",
+        cancel: "Cancel",
+        cancelled: "Cancelled",
+        default_quality: "Default Quality",
+        default_rclone: "Default Cloud Path (RCLONE_PATH)",
+        pick_rclone: "📁 Pick from rclone",
+        save_presets: "💾 Save Presets",
+        presets_saved: "✅ Presets saved",
+        search_cmd: "🔍 Search command or description...",
+        all_cats: "All",
+        copy: "📋 Copy",
+        copied: "✅ Copied",
+        usage_lbl: "Usage:",
+        rclone_empty: "rclone.conf not found or empty",
+        rclone_loading: "Loading rclone...",
+        dirs_loading: "Reading folders...",
+        pick_this_dir: "✅ Select:",
+        back: "⬅️ Back",
+        audio_label: "🎵 Audio (MP3)",
+      },
+    };
+
+    const COMMAND_CATS = [
+      { id: "leech", ru: "📥 В Telegram (Leech)", en: "📥 To Telegram (Leech)" },
+      { id: "mirror", ru: "☁️ В облако (Mirror)", en: "☁️ To Cloud (Mirror)" },
+      { id: "cloud", ru: "📂 Облако (GDrive / Rclone)", en: "📂 Cloud Tools" },
+      { id: "queue", ru: "📊 Очередь и статус", en: "📊 Queue & Status" },
+      { id: "settings", ru: "⚙️ Настройки и система", en: "⚙️ Settings & System" },
+    ];
+
+    const COMMANDS = [
+      {
+        cat: "leech", cmd: "/leech", tpl: "/leech ",
+        ru: "Скачивает файл по прямой ссылке или торренту/магнету и отправляет его прямо в чат Telegram (с обходом лимита Bot API).",
+        en: "Downloads a direct link or torrent/magnet and uploads the file directly to Telegram.",
+        ru_u: "Отправь <code>/leech ссылка</code> или ответь на сообщение с файлом/ссылкой. Флаг <code>-z</code> сожмёт в архив.",
+        en_u: "Send <code>/leech url</code> or reply to a message. Add <code>-z</code> to zip before upload.",
+      },
+      {
+        cat: "leech", cmd: "/qbleech", tpl: "/qbleech ",
+        ru: "Скачивает торрент или magnet-ссылку через движок qBittorrent и отправляет файлы в Telegram.",
+        en: "Downloads a torrent/magnet via qBittorrent and uploads to Telegram.",
+        ru_u: "<code>/qbleech magnet:?xt=...</code>. Добавь <code>-s</code>, чтобы выбрать нужные файлы внутри торрента.",
+        en_u: "<code>/qbleech magnet:?xt=...</code>. Add <code>-s</code> to select specific files inside the torrent.",
+      },
+      {
+        cat: "leech", cmd: "/ytdlleech", tpl: "/ytdlleech ",
+        ru: "Классическая команда yt-dlp с ручным выбором всех форматов и отправкой в Telegram (для простых случаев проще просто кинуть ссылку без команд).",
+        en: "Classic yt-dlp command with manual format picker and Telegram upload.",
+        ru_u: "<code>/ytdlleech ссылка</code> — удобно, если нужен нестандартный формат или флаг <code>-i 5</code> для нескольких ссылок.",
+        en_u: "<code>/ytdlleech url</code> — useful for custom flags or multi-link batches.",
+      },
+      {
+        cat: "mirror", cmd: "/mirror", tpl: "/mirror ",
+        ru: "Скачивает файл по прямой ссылке/торренту и загружает его в настроенное облако (Rclone / Google Drive), возвращая ссылку.",
+        en: "Downloads a link/torrent and uploads it to your configured cloud storage (Rclone / Google Drive).",
+        ru_u: "<code>/mirror ссылка</code>. Можно указать папку: <code>/mirror ссылка -up remote:folder</code>.",
+        en_u: "<code>/mirror url</code>. Override destination with <code>-up remote:folder</code>.",
+      },
+      {
+        cat: "mirror", cmd: "/qbmirror", tpl: "/qbmirror ",
+        ru: "Скачивает торрент через qBittorrent и заливает в облако. Отлично подходит для больших раздач и папок.",
+        en: "Downloads a torrent via qBittorrent and mirrors it to cloud storage.",
+        ru_u: "<code>/qbmirror magnet:?xt=... -s</code> (ключ <code>-s</code> откроет выбор файлов перед скачиванием).",
+        en_u: "<code>/qbmirror magnet:?xt=... -s</code> (<code>-s</code> lets you pick files first).",
+      },
+      {
+        cat: "mirror", cmd: "/ytdl", tpl: "/ytdl ",
+        ru: "Скачивает видео через yt-dlp и загружает в облако (для обычных видео проще кинуть ссылку без команды и нажать «Скачать и залить»).",
+        en: "Downloads video via yt-dlp and mirrors it to cloud storage.",
+        ru_u: "<code>/ytdl ссылка</code> или ответом на сообщение со ссылкой.",
+        en_u: "<code>/ytdl url</code> or reply to a message containing a link.",
+      },
+      {
+        cat: "mirror", cmd: "/clone", tpl: "/clone ",
+        ru: "Копирует файлы или целые папки напрямую между Google Drive / Rclone / Telegram без скачивания на диск сервера.",
+        en: "Clones files or folders directly across Google Drive / Rclone / Telegram without local disk usage.",
+        ru_u: "<code>/clone ссылка_на_gdrive</code> — мгновенно копирует в твою папку.",
+        en_u: "<code>/clone gdrive_link</code> — fast server-side/direct copy to your destination.",
+      },
+      {
+        cat: "cloud", cmd: "/list", tpl: "/list ",
+        ru: "Ищет файлы и папки в подключённом Google Drive или Rclone.",
+        en: "Searches files and folders in your connected Google Drive or Rclone.",
+        ru_u: "<code>/list название_файла</code> — покажет ссылки и размер.",
+        en_u: "<code>/list query</code> — returns matching links and sizes.",
+      },
+      {
+        cat: "cloud", cmd: "/count", tpl: "/count ",
+        ru: "Считает количество файлов и общий размер папки на Google Drive по ссылке.",
+        en: "Counts files and total size of a Google Drive folder link.",
+        ru_u: "<code>/count ссылка_на_папку</code>.",
+        en_u: "<code>/count gdrive_folder_link</code>.",
+      },
+      {
+        cat: "cloud", cmd: "/del", tpl: "/del ",
+        ru: "Удаляет файл или папку с Google Drive по ссылке (только для владельца/sudo).",
+        en: "Deletes a file or folder from Google Drive by link.",
+        ru_u: "<code>/del ссылка_на_gdrive</code>.",
+        en_u: "<code>/del gdrive_link</code>.",
+      },
+      {
+        cat: "cloud", cmd: "/gdclean", tpl: "/gdclean",
+        ru: "Очищает корзину Google Drive или удаляет дубликаты.",
+        en: "Cleans Google Drive trash or duplicates.",
+        ru_u: "Просто отправь <code>/gdclean</code> и выбери действие кнопками.",
+        en_u: "Send <code>/gdclean</code> and choose an action.",
+      },
+      {
+        cat: "queue", cmd: "/status", tpl: "/status",
+        ru: "Показывает в чате текущие загрузки, скорость, прогресс и кнопки управления (удобнее смотреть здесь во вкладке «Очередь»).",
+        en: "Shows active downloads, speed, progress, and controls in chat (also live in the Queue tab).",
+        ru_u: "Отправь <code>/status</code> в чат.",
+        en_u: "Send <code>/status</code> in chat.",
+      },
+      {
+        cat: "queue", cmd: "/cancel", tpl: "/cancel ",
+        ru: "Останавливает конкретную загрузку по её GID (или ответом на сообщение задачи).",
+        en: "Cancels a specific task by GID or by replying to the task message.",
+        ru_u: "<code>/cancel GID</code> или ответом на сообщение.",
+        en_u: "<code>/cancel GID</code> or reply to the task message.",
+      },
+      {
+        cat: "queue", cmd: "/cancelall", tpl: "/cancelall",
+        ru: "Массовая отмена всех активных или стоящих в очереди загрузок.",
+        en: "Bulk-cancels all active or queued tasks.",
+        ru_u: "Отправь <code>/cancelall</code> и выбери категорию задач.",
+        en_u: "Send <code>/cancelall</code> and pick task type.",
+      },
+      {
+        cat: "queue", cmd: "/forcestart", tpl: "/forcestart ",
+        ru: "Запускает задачу из очереди ожидания принудительно, не дожидаясь освобождения слота.",
+        en: "Force-starts a queued task immediately.",
+        ru_u: "<code>/forcestart GID</code> или ответом на задачу.",
+        en_u: "<code>/forcestart GID</code> or reply to the task.",
+      },
+      {
+        cat: "queue", cmd: "/select", tpl: "/select ",
+        ru: "Открывает выбор конкретных файлов внутри уже добавленного торрента.",
+        en: "Opens file selection for an active torrent task.",
+        ru_u: "<code>/select GID</code> или ответом на задачу.",
+        en_u: "<code>/select GID</code> or reply to the task.",
+      },
+      {
+        cat: "settings", cmd: "/usetting", tpl: "/usetting",
+        ru: "Личные настройки пользователя: загрузка своего rclone.conf, cookies, префиксов, миниатюр, размера сплита и способа передачи.",
+        en: "User settings: upload custom rclone.conf, cookies, prefixes, thumbnails, split size, and upload mode.",
+        ru_u: "Отправь <code>/usetting</code> в личку боту.",
+        en_u: "Send <code>/usetting</code> to the bot.",
+      },
+      {
+        cat: "settings", cmd: "/bsetting", tpl: "/bsetting",
+        ru: "Глобальные настройки всего бота (только для владельца): токены, лимиты, пути по умолчанию, настройки Aria2/qBittorrent.",
+        en: "Global bot settings (owner only): tokens, limits, default paths, Aria2/qBittorrent config.",
+        ru_u: "Отправь <code>/bsetting</code>.",
+        en_u: "Send <code>/bsetting</code>.",
+      },
+      {
+        cat: "settings", cmd: "/webapp", tpl: "/webapp",
+        ru: "Отправляет кнопку быстрого открытия этой панели управления (Mini App).",
+        en: "Sends a button to open this Mini App dashboard.",
+        ru_u: "Или просто нажми синюю кнопку меню слева от поля ввода.",
+        en_u: "Or tap the blue menu button on the left of the input bar.",
+      },
+      {
+        cat: "settings", cmd: "/stats", tpl: "/stats",
+        ru: "Показывает нагрузку на VPS (CPU, RAM, свободное место на диске, трафик и аптайм).",
+        en: "Shows VPS health: CPU, RAM, free disk space, network, and uptime.",
+        ru_u: "Отправь <code>/stats</code>.",
+        en_u: "Send <code>/stats</code>.",
+      },
+      {
+        cat: "settings", cmd: "/stream", tpl: "/stream",
+        ru: "Генерирует прямую веб-ссылку для онлайн-просмотра видео из Telegram без скачивания.",
+        en: "Generates a direct web streaming link for Telegram media files.",
+        ru_u: "Ответь <code>/stream</code> на видео/файл в чате.",
+        en_u: "Reply <code>/stream</code> to any video/file in chat.",
+      },
+      {
+        cat: "settings", cmd: "/search", tpl: "/search ",
+        ru: "Поиск торрентов по встроенным трекерам прямо из Telegram.",
+        en: "Searches torrents across built-in indexers right inside Telegram.",
+        ru_u: "<code>/search название_фильма</code>.",
+        en_u: "<code>/search movie_title</code>.",
+      },
+      {
+        cat: "settings", cmd: "/rss", tpl: "/rss",
+        ru: "Подписка на RSS-ленты для автоматического скачивания новых серий/релизов.",
+        en: "Manage RSS feeds for automatic downloads.",
+        ru_u: "Отправь <code>/rss</code>.",
+        en_u: "Send <code>/rss</code>.",
+      },
+      {
+        cat: "settings", cmd: "/restart", tpl: "/restart",
+        ru: "Перезапускает бота и подтягивает обновления (только для владельца).",
+        en: "Restarts the bot process (owner only).",
+        ru_u: "Отправь <code>/restart</code>.",
+        en_u: "Send <code>/restart</code>.",
+      },
+      {
+        cat: "settings", cmd: "/log", tpl: "/log",
+        ru: "Присылает файл логов `log.txt` для диагностики ошибок (только для владельца).",
+        en: "Sends `log.txt` for troubleshooting (owner only).",
+        ru_u: "Отправь <code>/log</code>.",
+        en_u: "Send <code>/log</code>.",
+      },
+      {
+        cat: "settings", cmd: "/ping", tpl: "/ping",
+        ru: "Проверяет, что бот жив, и показывает задержку ответа Telegram API.",
+        en: "Checks bot responsiveness and Telegram API latency.",
+        ru_u: "Отправь <code>/ping</code>.",
+        en_u: "Send <code>/ping</code>.",
+      },
+    ];
+
     const state = {
+      lang: defaultLang,
+      tab: sid ? "dl" : "queue",
       mode: "leech",
       quality: "1080p",
       subs: new Set(),
       cfgQuality: "1080p",
+      cmdCat: "all",
       queueTimer: null,
       browserTarget: null,
-      browserRemote: "",
-      browserPath: "",
     };
 
-    const Q_LABELS = {
+    const Q_LABELS = () => ({
       "360p": "360p SD",
       "480p": "480p SD",
       "720p": "720p HD",
       "1080p": "1080p FHD",
       "2k": "2K (1440p)",
       "4k": "4K (2160p)",
-      "audio": "🎵 Аудио (MP3)",
-    };
+      "audio": t("audio_label"),
+    });
+
+    function t(key) {
+      return (I18N[state.lang] && I18N[state.lang][key]) || I18N.ru[key] || key;
+    }
+
+    function applyI18n() {
+      document.getElementById("lang-ru").classList.toggle("active", state.lang === "ru");
+      document.getElementById("lang-en").classList.toggle("active", state.lang === "en");
+
+      document.getElementById("tab-dl-btn").textContent = t("tab_dl");
+      document.getElementById("tab-q-btn").textContent = t("tab_q");
+      document.getElementById("tab-cmd-btn").textContent = t("tab_cmds");
+      document.getElementById("tab-cfg-btn").textContent = t("tab_cfg");
+
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        el.textContent = t(el.getAttribute("data-i18n"));
+      });
+      document.getElementById("cmd-search").placeholder = t("search_cmd");
+
+      const firstOpt = document.querySelector("#audio-select option[value='']");
+      if (firstOpt) firstOpt.textContent = t("audio_auto");
+
+      renderCommands();
+    }
+
+    function setLang(lang) {
+      state.lang = lang;
+      localStorage.setItem("wz_lang", lang);
+      applyI18n();
+      if (state.tab === "queue") loadQueue();
+      if (state.tab === "cfg") loadUserConfig();
+    }
 
     function showToast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.style.display = "block";
-      setTimeout(() => { el.style.display = "none"; }, 2600);
+      setTimeout(() => { el.style.display = "none"; }, 2400);
     }
 
     async function api(url, opts = {}) {
@@ -414,10 +944,12 @@
     }
 
     function switchTab(tab) {
-      ["dl", "queue", "cfg"].forEach((t) => {
-        document.getElementById(`pane-${t}`).classList.toggle("hidden", t !== tab);
-        document.getElementById(`tab-${t === "dl" ? "dl" : t === "queue" ? "q" : "cfg"}-btn`)
-          .classList.toggle("active", t === tab);
+      state.tab = tab;
+      const map = { dl: "tab-dl-btn", queue: "tab-q-btn", cmds: "tab-cmd-btn", cfg: "tab-cfg-btn" };
+      const panes = { dl: "pane-dl", queue: "pane-queue", cmds: "pane-cmds", cfg: "pane-cfg" };
+      Object.keys(panes).forEach((k) => {
+        document.getElementById(panes[k]).classList.toggle("hidden", k !== tab);
+        document.getElementById(map[k]).classList.toggle("active", k === tab);
       });
       if (state.queueTimer) {
         clearInterval(state.queueTimer);
@@ -426,9 +958,10 @@
       if (tab === "queue") {
         loadQueue();
         state.queueTimer = setInterval(loadQueue, 3000);
-      }
-      if (tab === "cfg") {
+      } else if (tab === "cfg") {
         loadUserConfig();
+      } else if (tab === "cmds") {
+        renderCommands();
       }
     }
 
@@ -440,14 +973,77 @@
     }
 
     function renderQualityPills(containerId, list, activeKey, onClick) {
+      const labels = Q_LABELS();
       const box = document.getElementById(containerId);
       box.innerHTML = "";
       list.forEach((key) => {
         const b = document.createElement("button");
         b.className = "pill" + (key === activeKey ? " active" : "");
-        b.textContent = Q_LABELS[key] || key;
+        b.textContent = labels[key] || key;
         b.onclick = () => onClick(key);
         box.appendChild(b);
+      });
+    }
+
+    function renderCommands() {
+      const catBox = document.getElementById("cmd-cat-pills");
+      catBox.innerHTML = "";
+      const allBtn = document.createElement("button");
+      allBtn.className = "pill" + (state.cmdCat === "all" ? " active" : "");
+      allBtn.textContent = t("all_cats");
+      allBtn.onclick = () => { state.cmdCat = "all"; renderCommands(); };
+      catBox.appendChild(allBtn);
+
+      COMMAND_CATS.forEach((c) => {
+        const b = document.createElement("button");
+        b.className = "pill" + (state.cmdCat === c.id ? " active" : "");
+        b.textContent = state.lang === "ru" ? c.ru : c.en;
+        b.onclick = () => { state.cmdCat = c.id; renderCommands(); };
+        catBox.appendChild(b);
+      });
+
+      const q = (document.getElementById("cmd-search").value || "").trim().toLowerCase();
+      const listEl = document.getElementById("cmd-list");
+      listEl.innerHTML = "";
+
+      COMMAND_CATS.forEach((cat) => {
+        if (state.cmdCat !== "all" && state.cmdCat !== cat.id) return;
+        const items = COMMANDS.filter((item) => {
+          if (item.cat !== cat.id) return false;
+          if (!q) return true;
+          const hay = `${item.cmd} ${item.ru} ${item.en} ${item.ru_u} ${item.en_u}`.toLowerCase();
+          return hay.includes(q);
+        });
+        if (!items.length) return;
+
+        const title = document.createElement("div");
+        title.className = "cmd-cat-title";
+        title.textContent = state.lang === "ru" ? cat.ru : cat.en;
+        listEl.appendChild(title);
+
+        items.forEach((item) => {
+          const card = document.createElement("div");
+          card.className = "cmd-card";
+          const desc = state.lang === "ru" ? item.ru : item.en;
+          const usage = state.lang === "ru" ? item.ru_u : item.en_u;
+          card.innerHTML = `
+            <div class="cmd-head">
+              <span class="cmd-badge">${item.cmd}</span>
+              <button class="cmd-copy">${t("copy")}</button>
+            </div>
+            <div class="cmd-desc">${desc}</div>
+            <div class="cmd-usage"><b>${t("usage_lbl")}</b> ${usage}</div>
+          `;
+          card.querySelector(".cmd-copy").onclick = async () => {
+            try {
+              await navigator.clipboard.writeText(item.tpl);
+              showToast(`${t("copied")}: ${item.cmd}`);
+            } catch {
+              showToast(item.tpl);
+            }
+          };
+          listEl.appendChild(card);
+        });
       });
     }
 
@@ -464,7 +1060,7 @@
         state.quality = data.selected_quality || "1080p";
         document.getElementById("dl-rclone-input").value = data.default_rclone_path || "";
 
-        const qList = data.available_qualities || Object.keys(Q_LABELS);
+        const qList = data.available_qualities || Object.keys(Q_LABELS());
         const rerenderQ = (k) => {
           state.quality = k;
           renderQualityPills("dl-qualities", qList, state.quality, rerenderQ);
@@ -472,7 +1068,7 @@
         renderQualityPills("dl-qualities", qList, state.quality, rerenderQ);
 
         const audioSel = document.getElementById("audio-select");
-        audioSel.innerHTML = '<option value="">Авто (лучшая)</option>';
+        audioSel.innerHTML = `<option value="">${t("audio_auto")}</option>`;
         (data.audio_tracks || []).forEach((tr) => {
           const opt = document.createElement("option");
           opt.value = tr.id;
@@ -503,17 +1099,154 @@
       }
     }
 
+    const USER_SCHEMA = [
+      { key: "DEFAULT_UPLOAD", type: "select", opts: [["rc", "Rclone"], ["gd", "Google Drive"], ["mega", "Mega"]], ru_t: "Облако по умолчанию", en_t: "Default Upload", ru_d: "Куда по умолчанию заливать файлы при нажатии «Скачать и залить» /mirror.", en_d: "Default cloud target for uploads (/mirror)." },
+      { key: "RCLONE_PATH", type: "text", ru_t: "Папка Rclone", en_t: "Rclone Path", ru_d: "Путь в Rclone, например vpsfolder: или gdrive:Videos.", en_d: "Default Rclone destination path, e.g. gdrive:Videos." },
+      { key: "GDRIVE_ID", type: "text", ru_t: "ID папки Google Drive", en_t: "Google Drive Folder ID", ru_d: "ID папки Google Drive (если используете прямую загрузку в GDrive).", en_d: "Target Google Drive folder ID." },
+      { key: "AS_DOCUMENT", type: "bool", ru_t: "Отправлять как документ", en_t: "Send as Document", ru_d: "Отправлять видео/фото в Telegram без сжатия, как обычный файл.", en_d: "Upload media as uncompressed files instead of streamable video." },
+      { key: "MEDIA_GROUP", type: "bool", ru_t: "Группировать в альбом", en_t: "Media Group", ru_d: "Объединять несколько файлов из одной задачи в единый альбом Telegram.", en_d: "Group multiple uploaded files into a Telegram album." },
+      { key: "EQUAL_SPLITS", type: "bool", ru_t: "Равные части при нарезке", en_t: "Equal Splits", ru_d: "Если файл больше лимита Telegram, делить его на равные части.", en_d: "Split oversized files into equal-sized parts." },
+      { key: "LEECH_SPLIT_SIZE", type: "number", ru_t: "Лимит части (в байтах)", en_t: "Leech Split Size (bytes)", ru_d: "Макс. размер одной части для Telegram (0 = автоматически 2 ГБ / 4 ГБ).", en_d: "Max part size in bytes for Telegram (0 = auto 2GB/4GB)." },
+      { key: "LEECH_DUMP_CHAT", type: "text", ru_t: "Чат для выгрузки (Dump)", en_t: "Leech Dump Chat", ru_d: "ID канала/группы, куда отправлять файлы вместо лички (оставьте пустым для ЛС).", en_d: "Channel/chat ID to send leeched files to (empty = PM)." },
+      { key: "LEECH_PREFIX", type: "text", ru_t: "Префикс имени файла", en_t: "Filename Prefix", ru_d: "Текст, который добавится в начало имени каждого отправленного файла.", en_d: "Text prepended to uploaded filenames." },
+      { key: "LEECH_SUFFIX", type: "text", ru_t: "Суффикс имени файла", en_t: "Filename Suffix", ru_d: "Текст, который добавится в конец имени файла перед расширением.", en_d: "Text appended to uploaded filenames." },
+      { key: "LEECH_CAPTION", type: "text", ru_t: "Подпись к файлам", en_t: "Leech Caption", ru_d: "Свой шаблон подписи под загружаемыми в Telegram файлами.", en_d: "Custom caption template for Telegram uploads." },
+      { key: "STOP_DUPLICATE", type: "bool", ru_t: "Не качать дубликаты", en_t: "Stop Duplicate", ru_d: "Проверять перед скачиванием, нет ли уже такого файла в облаке.", en_d: "Skip download if file already exists in cloud." },
+      { key: "USER_TOKENS", type: "bool", ru_t: "Личные токены облака", en_t: "Use Personal Tokens", ru_d: "Использовать ваш личный rclone.conf / token.pickle вместо общих.", en_d: "Use your personal rclone.conf / token.pickle." },
+      { key: "USE_DEFAULT_COOKIE", type: "bool", ru_t: "Общие cookies.txt", en_t: "Use Default Cookies", ru_d: "Брать общий cookies.txt сервера для yt-dlp вместо пользовательского.", en_d: "Use server's default cookies.txt for yt-dlp." },
+    ];
+
+    const BOT_SCHEMA = [
+      { key: "DEFAULT_UPLOAD", type: "select", opts: [["rc", "Rclone"], ["gd", "Google Drive"], ["mega", "Mega"]], ru_t: "Облако по умолчанию", en_t: "Default Upload", ru_d: "Глобальное облако для всех пользователей по умолчанию.", en_d: "Global default cloud destination." },
+      { key: "RCLONE_PATH", type: "text", ru_t: "Глобальный RCLONE_PATH", en_t: "Global RCLONE_PATH", ru_d: "Папка в Rclone по умолчанию для всего бота.", en_d: "Global default Rclone path." },
+      { key: "RCLONE_SERVE_URL", type: "text", ru_t: "URL раздачи Rclone Serve", en_t: "Rclone Serve URL", ru_d: "Адрес вида http://IP:8089, по которому бот отдаёт ссылки на файлы с VPS.", en_d: "Base URL (e.g. http://IP:8089) for serving Rclone files." },
+      { key: "RCLONE_SERVE_PORT", type: "number", ru_t: "Порт Rclone Serve", en_t: "Rclone Serve Port", ru_d: "Порт HTTP-сервера Rclone (должен совпадать с портом в URL и docker-compose).", en_d: "HTTP port for Rclone Serve." },
+      { key: "SHOW_CLOUD_LINK", type: "bool", ru_t: "Показывать ссылку на облако", en_t: "Show Cloud Link", ru_d: "Прикреплять готовую ссылку после завершения загрузки в облако.", en_d: "Show direct cloud link button after upload." },
+      { key: "USE_SERVICE_ACCOUNTS", type: "bool", ru_t: "Сервисные аккаунты (SA)", en_t: "Use Service Accounts", ru_d: "Использовать JSON-аккаунты из папки accounts/ для обхода лимитов Google Drive.", en_d: "Use service accounts from accounts/ for Google Drive." },
+      { key: "IS_TEAM_DRIVE", type: "bool", ru_t: "Shared / Team Drive", en_t: "Is Team Drive", ru_d: "Включите, если GDRIVE_ID указывает на Общий диск (Team Drive).", en_d: "Enable if GDRIVE_ID is a Google Shared Drive." },
+      { key: "AS_DOCUMENT", type: "bool", ru_t: "Всегда как документ", en_t: "Always as Document", ru_d: "Глобально отправлять файлы в Telegram без сжатия.", en_d: "Globally upload media as documents." },
+      { key: "STOP_DUPLICATE", type: "bool", ru_t: "Глобальный Stop Duplicate", en_t: "Global Stop Duplicate", ru_d: "Проверять дубликаты в облаке перед загрузкой.", en_d: "Check for duplicates in cloud before downloading." },
+      { key: "BOT_PM", type: "bool", ru_t: "Дублировать в ЛС (BOT_PM)", en_t: "Mirror to Bot PM", ru_d: "Отправлять копию результата в личные сообщения, если задача запущена в группе.", en_d: "Send task results to user PM when started in a group." },
+      { key: "DELETE_LINKS", type: "bool", ru_t: "Удалять ссылки из чата", en_t: "Delete Link Messages", ru_d: "Удалять сообщение с командой/ссылкой после запуска задачи.", en_d: "Auto-delete command/link messages after starting." },
+      { key: "BOT_MAX_TASKS", type: "number", ru_t: "Макс. одновременных задач", en_t: "Bot Max Tasks", ru_d: "Сколько задач могут качаться одновременно (0 = без ограничений).", en_d: "Max concurrent tasks (0 = unlimited)." },
+      { key: "STATUS_LIMIT", type: "number", ru_t: "Задач на странице /status", en_t: "Status Page Limit", ru_d: "Сколько активных задач показывать на одной странице статуса.", en_d: "Number of tasks per /status page." },
+      { key: "YTDLP_LIMIT", type: "number", ru_t: "Лимит yt-dlp (ГБ)", en_t: "YT-DLP Size Limit (GB)", ru_d: "Максимальный размер видео для yt-dlp в гигабайтах (0 = без лимита).", en_d: "Max video size for yt-dlp in GB (0 = unlimited)." },
+      { key: "DISABLE_YTDLP", type: "bool", ru_t: "Отключить YT-DLP", en_t: "Disable YT-DLP", ru_d: "Временно выключить скачивание видео.", en_d: "Disable yt-dlp downloads." },
+      { key: "DISABLE_LEECH", type: "bool", ru_t: "Отключить Leech", en_t: "Disable Leech", ru_d: "Запретить отправку файлов в Telegram.", en_d: "Disable uploading to Telegram." },
+      { key: "DISABLE_MIRROR", type: "bool", ru_t: "Отключить Mirror", en_t: "Disable Mirror", ru_d: "Запретить загрузку в облако.", en_d: "Disable uploading to cloud." },
+      { key: "DISABLE_TORRENTS", type: "bool", ru_t: "Отключить торренты", en_t: "Disable Torrents", ru_d: "Отключить qBittorrent / Aria2 для торрентов.", en_d: "Disable torrent downloads." },
+    ];
+
+    function switchCfgSub(sub) {
+      ["presets", "user", "bot"].forEach((s) => {
+        document.getElementById(`cfg-sub-${s}`).classList.toggle("hidden", s !== sub);
+        document.getElementById(`sub-${s}-btn`).classList.toggle("active", s === sub);
+      });
+    }
+
+    function renderSchemaList(containerId, schema, dataObj, prefix) {
+      const box = document.getElementById(containerId);
+      box.innerHTML = "";
+      schema.forEach((f) => {
+        const row = document.createElement("div");
+        row.className = "set-row";
+        const title = state.lang === "ru" ? f.ru_t : f.en_t;
+        const desc = state.lang === "ru" ? f.ru_d : f.en_d;
+        const val = dataObj ? dataObj[f.key] : "";
+        const inputId = `${prefix}-${f.key}`;
+
+        if (f.type === "bool") {
+          row.innerHTML = `
+            <div class="set-head">
+              <div>
+                <div class="set-title">${title}</div>
+                <div class="set-key">${f.key}</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="${inputId}" ${val ? "checked" : ""} />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="set-desc">${desc}</div>
+          `;
+        } else if (f.type === "select") {
+          const optsHtml = f.opts.map(([ov, ol]) => `<option value="${ov}" ${val === ov ? "selected" : ""}>${ol}</option>`).join("");
+          row.innerHTML = `
+            <div class="set-title">${title} <span class="set-key">(${f.key})</span></div>
+            <div class="set-desc">${desc}</div>
+            <select id="${inputId}">${optsHtml}</select>
+          `;
+        } else {
+          const itype = f.type === "number" ? "number" : "text";
+          row.innerHTML = `
+            <div class="set-title">${title} <span class="set-key">(${f.key})</span></div>
+            <div class="set-desc">${desc}</div>
+            <input type="${itype}" id="${inputId}" value="${String(val ?? "").replace(/"/g, "&quot;")}" />
+          `;
+        }
+        box.appendChild(row);
+      });
+    }
+
+    function collectSchemaValues(schema, prefix) {
+      const out = {};
+      schema.forEach((f) => {
+        const el = document.getElementById(`${prefix}-${f.key}`);
+        if (!el) return;
+        if (f.type === "bool") out[f.key] = el.checked;
+        else if (f.type === "number") out[f.key] = parseInt(el.value || "0", 10) || 0;
+        else out[f.key] = el.value.trim();
+      });
+      return out;
+    }
+
     async function loadUserConfig() {
       try {
-        const data = await api("/api/tma/user");
-        state.cfgQuality = data.default_quality || "1080p";
-        document.getElementById("cfg-rclone-input").value = data.default_rclone_path || "";
-        const keys = (data.qualities || []).map((q) => q.key);
+        const [uData, sData] = await Promise.all([
+          api("/api/tma/user"),
+          api("/api/tma/settings"),
+        ]);
+        state.cfgQuality = uData.default_quality || "1080p";
+        document.getElementById("cfg-rclone-input").value = uData.default_rclone_path || "";
+        const keys = (uData.qualities || []).map((q) => q.key);
         const rerender = (k) => {
           state.cfgQuality = k;
           renderQualityPills("cfg-qualities", keys, state.cfgQuality, rerender);
         };
         renderQualityPills("cfg-qualities", keys, state.cfgQuality, rerender);
+
+        renderSchemaList("user-settings-list", USER_SCHEMA, sData.user_settings || {}, "uset");
+        const botBtn = document.getElementById("sub-bot-btn");
+        if (sData.is_owner && sData.bot_settings) {
+          botBtn.classList.remove("hidden");
+          renderSchemaList("bot-settings-list", BOT_SCHEMA, sData.bot_settings, "bset");
+        } else {
+          botBtn.classList.add("hidden");
+        }
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function saveUserSettings() {
+      try {
+        await api("/api/tma/settings/user", {
+          method: "POST",
+          body: JSON.stringify({ values: collectSchemaValues(USER_SCHEMA, "uset") }),
+        });
+        showToast(t("settings_saved"));
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function saveBotSettings() {
+      try {
+        await api("/api/tma/settings/bot", {
+          method: "POST",
+          body: JSON.stringify({ values: collectSchemaValues(BOT_SCHEMA, "bset") }),
+        });
+        showToast(t("settings_saved"));
       } catch (e) {
         showToast(e.message);
       }
@@ -528,7 +1261,7 @@
             default_rclone_path: document.getElementById("cfg-rclone-input").value.trim(),
           }),
         });
-        showToast("✅ Пресеты сохранены");
+        showToast(t("presets_saved"));
       } catch (e) {
         showToast(e.message);
       }
@@ -538,11 +1271,11 @@
       state.browserTarget = target;
       const box = document.getElementById(`${target}-browser`);
       box.classList.remove("hidden");
-      box.innerHTML = '<div class="dir-list"><div class="dir-item">Загрузка rclone...</div></div>';
+      box.innerHTML = `<div class="dir-list"><div class="dir-item">${t("rclone_loading")}</div></div>`;
       try {
         const data = await api("/api/tma/rclone/remotes");
         if (!data.remotes || data.remotes.length === 0) {
-          box.innerHTML = '<div class="dir-list"><div class="dir-item">rclone.conf не найден или пуст</div></div>';
+          box.innerHTML = `<div class="dir-list"><div class="dir-item">${t("rclone_empty")}</div></div>`;
           return;
         }
         renderRemotes(box, data.remotes);
@@ -566,9 +1299,7 @@
     }
 
     async function loadDirs(box, remote, path) {
-      state.browserRemote = remote;
-      state.browserPath = path;
-      box.innerHTML = '<div class="dir-list"><div class="dir-item">Читаю папки...</div></div>';
+      box.innerHTML = `<div class="dir-list"><div class="dir-item">${t("dirs_loading")}</div></div>`;
       try {
         const data = await api(`/api/tma/rclone/dirs?remote=${encodeURIComponent(remote)}&path=${encodeURIComponent(path)}`);
         const list = document.createElement("div");
@@ -578,7 +1309,7 @@
         pick.className = "dir-item";
         pick.style.fontWeight = "600";
         const full = path ? `${remote}:${path}` : `${remote}:`;
-        pick.innerHTML = `<span>✅ Выбрать: ${full}</span>`;
+        pick.innerHTML = `<span>${t("pick_this_dir")} ${full}</span>`;
         pick.onclick = () => {
           document.getElementById(`${state.browserTarget}-rclone-input`).value = full;
           box.classList.add("hidden");
@@ -588,7 +1319,7 @@
         if (path) {
           const up = document.createElement("div");
           up.className = "dir-item";
-          up.textContent = "⬅️ Назад";
+          up.textContent = t("back");
           const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
           up.onclick = () => loadDirs(box, remote, parent);
           list.appendChild(up);
@@ -615,21 +1346,21 @@
       try {
         const data = await api("/api/tma/queue");
         if (!data.tasks || data.tasks.length === 0) {
-          box.innerHTML = '<div class="empty">Очередь пуста</div>';
+          box.innerHTML = `<div class="empty">${t("queue_empty")}</div>`;
           return;
         }
         box.innerHTML = "";
-        data.tasks.forEach((t) => {
+        data.tasks.forEach((tItem) => {
           const el = document.createElement("div");
           el.className = "task-item";
-          const pct = parseFloat(String(t.progress).replace("%", "")) || 0;
+          const pct = parseFloat(String(tItem.progress).replace("%", "")) || 0;
           el.innerHTML = `
-            <div class="task-name">${t.name}</div>
-            <div class="task-meta"><span>${t.status} • ${t.size}</span><span>${t.progress}</span></div>
+            <div class="task-name">${tItem.name}</div>
+            <div class="task-meta"><span>${tItem.status} • ${tItem.size}</span><span>${tItem.progress}</span></div>
             <div class="bar-wrap"><div class="bar-fill" style="width:${Math.min(100, Math.max(0, pct))}%"></div></div>
             <div class="task-meta">
-              <span>⚡ ${t.speed} • ⏳ ${t.eta}</span>
-              <button class="btn btn-danger" onclick="cancelTask('${t.gid}')">Отмена</button>
+              <span>⚡ ${tItem.speed} • ⏳ ${tItem.eta}</span>
+              <button class="btn btn-danger" onclick="cancelTask('${tItem.gid}')">${t("cancel")}</button>
             </div>
           `;
           box.appendChild(el);
@@ -645,7 +1376,7 @@
           method: "POST",
           body: JSON.stringify({ gid }),
         });
-        showToast("Отменено");
+        showToast(t("cancelled"));
         loadQueue();
       } catch (e) {
         showToast(e.message);
@@ -655,7 +1386,7 @@
     async function startDownload() {
       const btn = document.getElementById("start-btn");
       btn.disabled = true;
-      btn.textContent = "Запускаю...";
+      btn.textContent = t("starting");
       try {
         await api("/api/tma/start", {
           method: "POST",
@@ -671,15 +1402,16 @@
               : null,
           }),
         });
-        showToast("🚀 Загрузка запущена!");
+        showToast(t("started"));
         if (tg) setTimeout(() => tg.close(), 450);
       } catch (e) {
         showToast(e.message);
         btn.disabled = false;
-        btn.textContent = "🚀 Запустить загрузку";
+        btn.textContent = t("start_dl");
       }
     }
 
+    applyI18n();
     if (sid) {
       switchTab("dl");
       loadSession();
