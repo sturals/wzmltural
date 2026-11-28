@@ -2,7 +2,8 @@ from asyncio import iscoroutinefunction, sleep
 from configparser import RawConfigParser
 from hmac import compare_digest
 from json import loads
-from os import getenv
+from os import getenv, listdir, path as ospath, remove as os_remove, stat as os_stat
+from shutil import disk_usage, rmtree
 from time import time
 
 from aiofiles.os import path as aiopath
@@ -705,6 +706,108 @@ async def handle_analyze_url(request: web.Request):
     return web.json_response({"kind": "direct", "url": url})
 
 
+_VPS_FILES_ROOT = "/root/downloads"
+
+
+def _safe_vps_path(subpath: str) -> str | None:
+    root = ospath.realpath(_VPS_FILES_ROOT)
+    rel = (subpath or "").strip().lstrip("/\\")
+    target = ospath.realpath(ospath.join(root, rel)) if rel else root
+    if target != root and not target.startswith(root + ospath.sep):
+        return None
+    return target
+
+
+async def handle_vps_files_list(request: web.Request):
+    uid = int(request.query.get("uid") or 0)
+    if uid != Config.OWNER_ID:
+        return web.json_response({"error": "Owner only"}, status=403)
+    subpath = (request.query.get("path") or "").strip().strip("/")
+    target = _safe_vps_path(subpath)
+    if not target:
+        return web.json_response({"error": "Invalid path"}, status=400)
+    if not ospath.exists(target):
+        return web.json_response(
+            {
+                "path": subpath,
+                "items": [],
+                "disk_free": "",
+                "disk_total": "",
+                "serve_url": (Config.RCLONE_SERVE_URL or "").rstrip("/"),
+            }
+        )
+    try:
+        du = disk_usage(target)
+        disk_free = get_readable_file_size(du.free)
+        disk_total = get_readable_file_size(du.total)
+    except Exception:
+        disk_free, disk_total = "", ""
+
+    items = []
+    for name in listdir(target):
+        full = ospath.join(target, name)
+        try:
+            st = os_stat(full)
+            is_dir = ospath.isdir(full)
+            items.append(
+                {
+                    "name": name,
+                    "is_dir": is_dir,
+                    "size": 0 if is_dir else st.st_size,
+                    "size_str": "📁" if is_dir else get_readable_file_size(st.st_size),
+                    "mtime": st.st_mtime,
+                }
+            )
+        except Exception:
+            continue
+    items.sort(key=lambda x: (not x["is_dir"], -x["mtime"], x["name"].lower()))
+    return web.json_response(
+        {
+            "path": subpath,
+            "items": items,
+            "disk_free": disk_free,
+            "disk_total": disk_total,
+            "serve_url": (Config.RCLONE_SERVE_URL or "").rstrip("/"),
+        }
+    )
+
+
+async def handle_vps_files_delete(request: web.Request):
+    body = await request.json()
+    uid = int(body.get("uid") or 0)
+    if uid != Config.OWNER_ID:
+        return web.json_response({"error": "Owner only"}, status=403)
+
+    if body.get("all"):
+        root = _safe_vps_path("")
+        if root and ospath.exists(root):
+            for name in listdir(root):
+                full = ospath.join(root, name)
+                if ospath.isdir(full):
+                    rmtree(full, ignore_errors=True)
+                else:
+                    try:
+                        os_remove(full)
+                    except Exception:
+                        pass
+        return web.json_response({"ok": True})
+
+    subpath = str(body.get("path") or "").strip().strip("/")
+    if not subpath:
+        return web.json_response({"error": "Missing path"}, status=400)
+    target = _safe_vps_path(subpath)
+    root = _safe_vps_path("")
+    if not target or target == root:
+        return web.json_response({"error": "Invalid path"}, status=400)
+    if not ospath.exists(target):
+        return web.json_response({"error": "Not found"}, status=404)
+    if ospath.isdir(target):
+        rmtree(target, ignore_errors=True)
+    else:
+        os_remove(target)
+    return web.json_response({"ok": True})
+
+
 async def start_tma_server():
     global _runner
     if _runner is not None:
@@ -729,6 +832,8 @@ async def start_tma_server():
     app.router.add_post("/internal/torrent/files", handle_tor_files_set)
     app.router.add_get("/internal/torrent/search", handle_tor_search)
     app.router.add_post("/internal/analyze", handle_analyze_url)
+    app.router.add_get("/internal/vps_files", handle_vps_files_list)
+    app.router.add_post("/internal/vps_files/delete", handle_vps_files_delete)
 
     _runner = web.AppRunner(app)
     await _runner.setup()

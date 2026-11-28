@@ -358,12 +358,13 @@
       font-size: 13px;
     }
     .subtabs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      display: flex;
       gap: 6px;
       margin-bottom: 12px;
+      flex-wrap: wrap;
     }
     .subtab-btn {
+      flex: 1;
       padding: 8px 6px;
       border-radius: 10px;
       border: 1px solid var(--border);
@@ -624,6 +625,7 @@
       <button id="sub-presets-btn" class="subtab-btn active" onclick="switchCfgSub('presets')" data-i18n="sub_presets"></button>
       <button id="sub-user-btn" class="subtab-btn" onclick="switchCfgSub('user')" data-i18n="sub_user"></button>
       <button id="sub-bot-btn" class="subtab-btn hidden" onclick="switchCfgSub('bot')" data-i18n="sub_bot"></button>
+      <button id="sub-files-btn" class="subtab-btn hidden" onclick="switchCfgSub('files')" data-i18n="sub_files"></button>
     </div>
 
     <div id="cfg-sub-presets">
@@ -654,6 +656,22 @@
       <div class="card" id="users-overview-card"></div>
       <div class="card" id="bot-settings-list"></div>
       <button class="btn" onclick="saveBotSettings()" data-i18n="save_bot_cfg"></button>
+    </div>
+
+    <div id="cfg-sub-files" class="hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+          <div>
+            <div class="section-label" style="margin:0;" data-i18n="vps_files_title"></div>
+            <div id="vps-disk-info" class="set-key"></div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="cmd-copy" onclick="loadVpsFiles(vpsFilesPath)">↻</button>
+            <button class="btn btn-danger" onclick="clearAllVpsFiles()" data-i18n="vps_clear_all"></button>
+          </div>
+        </div>
+        <div id="vps-files-list" class="dir-list" style="max-height:420px;"></div>
+      </div>
     </div>
   </div>
 
@@ -704,6 +722,12 @@
         sub_presets: "🎯 Пресеты",
         sub_user: "👤 Личные",
         sub_bot: "🤖 Бот",
+        sub_files: "📁 Файлы",
+        vps_files_title: "Файлы на VPS (/srv/vps_files)",
+        vps_clear_all: "🧹 Очистить всё",
+        vps_empty: "Папка пуста",
+        vps_deleted: "🗑 Удалено",
+        vps_confirm_clear: "Удалить ВСЕ файлы из /srv/vps_files?",
         save_user_cfg: "💾 Сохранить личные настройки",
         save_bot_cfg: "💾 Сохранить настройки бота",
         settings_saved: "✅ Настройки сохранены в базу",
@@ -771,6 +795,12 @@
         sub_presets: "🎯 Presets",
         sub_user: "👤 User",
         sub_bot: "🤖 Bot",
+        sub_files: "📁 Files",
+        vps_files_title: "VPS Files (/srv/vps_files)",
+        vps_clear_all: "🧹 Clear All",
+        vps_empty: "Folder is empty",
+        vps_deleted: "🗑 Deleted",
+        vps_confirm_clear: "Delete ALL files in /srv/vps_files?",
         save_user_cfg: "💾 Save User Settings",
         save_bot_cfg: "💾 Save Bot Settings",
         settings_saved: "✅ Settings saved to DB",
@@ -1398,10 +1428,120 @@
     }
 
     function switchCfgSub(sub) {
-      ["presets", "user", "bot"].forEach((s) => {
+      ["presets", "user", "bot", "files"].forEach((s) => {
         document.getElementById(`cfg-sub-${s}`).classList.toggle("hidden", s !== sub);
         document.getElementById(`sub-${s}-btn`).classList.toggle("active", s === sub);
       });
+      if (sub === "files") loadVpsFiles(vpsFilesPath);
+    }
+
+    let vpsFilesPath = "";
+
+    async function loadVpsFiles(path = "") {
+      vpsFilesPath = path || "";
+      const box = document.getElementById("vps-files-list");
+      const diskEl = document.getElementById("vps-disk-info");
+      box.innerHTML = `<div class="dir-item">${t("dirs_loading")}</div>`;
+      try {
+        const data = await api(`/api/tma/vps_files?path=${encodeURIComponent(vpsFilesPath)}`);
+        if (data.disk_free) {
+          diskEl.textContent = `${state.lang === "ru" ? "Свободно" : "Free"}: ${data.disk_free} / ${data.disk_total}`;
+        }
+        box.innerHTML = "";
+        if (vpsFilesPath) {
+          const up = document.createElement("div");
+          up.className = "dir-item";
+          up.textContent = t("back");
+          const parent = vpsFilesPath.includes("/") ? vpsFilesPath.slice(0, vpsFilesPath.lastIndexOf("/")) : "";
+          up.onclick = () => loadVpsFiles(parent);
+          box.appendChild(up);
+        }
+        const items = data.items || [];
+        if (!items.length) {
+          const emp = document.createElement("div");
+          emp.className = "empty";
+          emp.textContent = t("vps_empty");
+          box.appendChild(emp);
+          return;
+        }
+        items.forEach((it) => {
+          const rel = vpsFilesPath ? `${vpsFilesPath}/${it.name}` : it.name;
+          const row = document.createElement("div");
+          row.className = "dir-item";
+          row.style.alignItems = "flex-start";
+          row.style.gap = "8px";
+          const nameSpan = document.createElement("span");
+          nameSpan.style.cssText = "flex:1;min-width:0;word-break:break-word;white-space:normal;line-height:1.35;font-size:12.5px;";
+          nameSpan.textContent = `${it.is_dir ? "📁 " : ""}${it.name}`;
+          if (it.is_dir) nameSpan.onclick = () => loadVpsFiles(rel);
+
+          const right = document.createElement("span");
+          right.style.cssText = "display:flex;align-items:center;gap:6px;flex-shrink:0;";
+          const sz = document.createElement("span");
+          sz.style.cssText = "color:var(--hint);font-size:11.5px;";
+          sz.textContent = it.is_dir ? "" : it.size_str;
+          right.appendChild(sz);
+
+          if (!it.is_dir && data.serve_url) {
+            const linkBtn = document.createElement("button");
+            linkBtn.className = "cmd-copy";
+            linkBtn.textContent = "🔗";
+            linkBtn.onclick = async (e) => {
+              e.stopPropagation();
+              const fullUrl = `${data.serve_url}/vpsfolder/${rel.split("/").map(encodeURIComponent).join("/")}`;
+              try {
+                await navigator.clipboard.writeText(fullUrl);
+                showToast(t("copied"));
+              } catch {
+                showToast(fullUrl);
+              }
+            };
+            right.appendChild(linkBtn);
+          }
+
+          const delBtn = document.createElement("button");
+          delBtn.className = "btn btn-danger";
+          delBtn.textContent = "🗑";
+          delBtn.onclick = (e) => {
+            e.stopPropagation();
+            deleteVpsFile(rel);
+          };
+          right.appendChild(delBtn);
+
+          row.appendChild(nameSpan);
+          row.appendChild(right);
+          box.appendChild(row);
+        });
+      } catch (e) {
+        box.innerHTML = `<div class="dir-item">${e.message}</div>`;
+      }
+    }
+
+    async function deleteVpsFile(relPath) {
+      try {
+        await api("/api/tma/vps_files/delete", {
+          method: "POST",
+          body: JSON.stringify({ path: relPath }),
+        });
+        showToast(t("vps_deleted"));
+        loadVpsFiles(vpsFilesPath);
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function clearAllVpsFiles() {
+      if (!confirm(t("vps_confirm_clear"))) return;
+      try {
+        await api("/api/tma/vps_files/delete", {
+          method: "POST",
+          body: JSON.stringify({ all: true }),
+        });
+        showToast(t("vps_deleted"));
+        loadVpsFiles("");
+      } catch (e) {
+        showToast(e.message);
+      }
     }
 
     function renderSchemaList(containerId, schema, dataObj, prefix) {
@@ -1478,12 +1618,15 @@
         renderSchemaList("user-settings-list", USER_SCHEMA, sData.user_settings || {}, "uset");
         renderUserGuide();
         const botBtn = document.getElementById("sub-bot-btn");
+        const filesBtn = document.getElementById("sub-files-btn");
         if (sData.is_owner && sData.bot_settings) {
           botBtn.classList.remove("hidden");
+          filesBtn.classList.remove("hidden");
           renderUsersOverview(sData.users_overview || []);
           renderSchemaList("bot-settings-list", BOT_SCHEMA, sData.bot_settings, "bset");
         } else {
           botBtn.classList.add("hidden");
+          filesBtn.classList.add("hidden");
         }
       } catch (e) {
         showToast(e.message);

@@ -243,3 +243,19 @@ async def tma_analyze(request: Request):
     body = await request.json()
     body["uid"] = uid
     return await _proxy_bot("POST", "/internal/analyze", json_body=body)
+
+
+@router.get("/api/tma/vps_files")
+async def tma_vps_files_list(request: Request, path: str = ""):
+    uid = _require_uid(request)
+    return await _proxy_bot(
+        "GET", f"/internal/vps_files?uid={uid}&path={quote(path, safe='')}"
+    )
+
+
+@router.post("/api/tma/vps_files/delete")
+async def tma_vps_files_delete(request: Request):
+    uid = _require_uid(request)
+    body = await request.json()
+    body["uid"] = uid
+    return await _proxy_bot("POST", "/internal/vps_files/delete", json_body=body)
