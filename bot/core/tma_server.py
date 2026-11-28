@@ -1,3 +1,4 @@
+from asyncio import sleep
 from configparser import RawConfigParser
 from hmac import compare_digest
 from json import loads
@@ -10,7 +11,9 @@ from aiohttp import web
 from .. import LOGGER, bot_cache, task_dict, task_dict_lock, user_data
 from ..helper.ext_utils.bot_utils import cmd_exec, update_user_ldata
 from ..helper.ext_utils.db_handler import database
-from ..helper.ext_utils.status_utils import get_task_by_gid
+from ..helper.ext_utils.status_utils import get_readable_file_size, get_task_by_gid
+from ..helper.telegram_helper.message_utils import send_status_message
+from ..modules.smart_torrent import launch_smart_torrent, serialize_torrent_session
 from ..modules.smart_ytdl import (
     QUALITY_PRESETS,
     get_user_preset,
@@ -18,6 +21,7 @@ from ..modules.smart_ytdl import (
     serialize_session_for_tma,
 )
 from .config_manager import BinConfig, Config
+from .torrent_manager import TorrentManager
 
 _runner = None
 
@@ -161,6 +165,8 @@ async def handle_queue(request: web.Request):
                     "speed": str(spd),
                     "eta": str(eta),
                     "size": str(sz),
+                    "is_torrent": len(str(gid)) == 40
+                    or bool(getattr(getattr(t, "listener", None), "select", False)),
                 }
             )
         except Exception:
@@ -461,6 +467,187 @@ async def handle_save_bot_settings(request: web.Request):
     return web.json_response({"ok": True})
 
 
+async def handle_tor_session(request: web.Request):
+    tsid = request.match_info.get("tsid", "")
+    uid = int(request.query.get("uid") or 0)
+    if not _is_uid_allowed(uid):
+        return web.json_response({"error": "Unauthorized user"}, status=403)
+    data = serialize_torrent_session(tsid)
+    if not data:
+        return web.json_response({"error": "Torrent session not found"}, status=404)
+    u_dict = user_data.get(uid) or {}
+    data["default_rclone_path"] = u_dict.get("RCLONE_PATH") or Config.RCLONE_PATH or ""
+    return web.json_response(data)
+
+
+async def handle_tor_start(request: web.Request):
+    body = await request.json()
+    uid = int(body.get("uid") or 0)
+    if not _is_uid_allowed(uid):
+        return web.json_response({"error": "Unauthorized user"}, status=403)
+    tsid = (body.get("tsid") or "").strip() or None
+    direct_link = (body.get("link") or "").strip() or None
+    mode = str(body.get("mode") or "leech").strip()
+    engine = str(body.get("engine") or "qbit").strip()
+    if mode not in ("leech", "mirror"):
+        return web.json_response({"error": "Invalid mode"}, status=400)
+    ok, msg = await launch_smart_torrent(
+        tsid=tsid,
+        mode=mode,
+        engine=engine,
+        select_files=bool(body.get("select_files", False)),
+        extract=bool(body.get("extract", False)),
+        compress=bool(body.get("compress", False)),
+        as_doc=bool(body.get("as_doc", False)),
+        rclone_path=(body.get("rclone_path") or "").strip() or None,
+        direct_link=direct_link,
+        uid=uid,
+    )
+    if not ok:
+        return web.json_response({"error": msg}, status=400)
+    return web.json_response({"ok": True})
+
+
+async def handle_tor_files_get(request: web.Request):
+    uid = int(request.query.get("uid") or 0)
+    gid = (request.query.get("gid") or "").strip()
+    if not _is_uid_allowed(uid):
+        return web.json_response({"error": "Unauthorized user"}, status=403)
+    task = await get_task_by_gid(gid)
+    if not task:
+        return web.json_response({"error": "Task not found"}, status=404)
+    task_uid = getattr(getattr(task, "listener", None), "user_id", uid)
+    if uid != Config.OWNER_ID and task_uid != uid:
+        return web.json_response({"error": "Access denied"}, status=403)
+
+    files = []
+    if len(gid) == 40 and TorrentManager.qbittorrent:
+        res = await TorrentManager.qbittorrent.torrents.files(gid)
+        for f in res:
+            files.append(
+                {
+                    "index": int(f.index),
+                    "name": str(f.name),
+                    "size": int(f.size),
+                    "size_str": get_readable_file_size(f.size),
+                    "selected": int(f.priority) != 0,
+                }
+            )
+    elif TorrentManager.aria2:
+        res = await TorrentManager.aria2.getFiles(gid)
+        for f in res:
+            idx = int(f.get("index", 0))
+            sz = int(f.get("length", 0))
+            files.append(
+                {
+                    "index": idx,
+                    "name": str(f.get("path", f"file_{idx}")),
+                    "size": sz,
+                    "size_str": get_readable_file_size(sz),
+                    "selected": str(f.get("selected", "true")).lower() == "true",
+                }
+            )
+    return web.json_response({"gid": gid, "files": files})
+
+
+async def handle_tor_files_set(request: web.Request):
+    body = await request.json()
+    uid = int(body.get("uid") or 0)
+    gid = str(body.get("gid") or "").strip()
+    selected = set(int(x) for x in (body.get("selected") or []))
+    if not _is_uid_allowed(uid):
+        return web.json_response({"error": "Unauthorized user"}, status=403)
+    task = await get_task_by_gid(gid)
+    if not task:
+        return web.json_response({"error": "Task not found"}, status=404)
+    task_uid = getattr(getattr(task, "listener", None), "user_id", uid)
+    if uid != Config.OWNER_ID and task_uid != uid:
+        return web.json_response({"error": "Access denied"}, status=403)
+    if not selected:
+        return web.json_response({"error": "Select at least one file"}, status=400)
+
+    if len(gid) == 40 and TorrentManager.qbittorrent:
+        res = await TorrentManager.qbittorrent.torrents.files(gid)
+        all_idx = [int(f.index) for f in res]
+        unselected = [i for i in all_idx if i not in selected]
+        chosen = [i for i in all_idx if i in selected]
+        if unselected:
+            await TorrentManager.qbittorrent.torrents.file_prio(
+                hash=gid, id=unselected, priority=0
+            )
+        if chosen:
+            await TorrentManager.qbittorrent.torrents.file_prio(
+                hash=gid, id=chosen, priority=1
+            )
+        try:
+            await TorrentManager.qbittorrent.torrents.start(hashes=gid)
+        except Exception:
+            try:
+                await TorrentManager.qbittorrent.torrents.resume(hashes=gid)
+            except Exception:
+                pass
+    elif TorrentManager.aria2:
+        sel_str = ",".join(str(i) for i in sorted(selected))
+        await TorrentManager.aria2.changeOption(gid, {"select-file": sel_str})
+        try:
+            await TorrentManager.aria2.unpause(gid)
+        except Exception:
+            pass
+
+    if getattr(task, "listener", None) and task.listener.message:
+        try:
+            await send_status_message(task.listener.message)
+        except Exception:
+            pass
+    return web.json_response({"ok": True})
+
+
+async def handle_tor_search(request: web.Request):
+    uid = int(request.query.get("uid") or 0)
+    query = (request.query.get("q") or "").strip()
+    if not _is_uid_allowed(uid):
+        return web.json_response({"error": "Unauthorized user"}, status=403)
+    if not query:
+        return web.json_response({"results": []})
+    if Config.DISABLE_TORRENTS or Config.DISABLE_SEARCH or not TorrentManager.qbittorrent:
+        return web.json_response({"error": "Torrent search disabled"}, status=400)
+
+    search_job = await TorrentManager.qbittorrent.search.start(
+        pattern=query, plugins=["all"], category="all"
+    )
+    sid = search_job.id
+    try:
+        for _ in range(30):
+            st = await TorrentManager.qbittorrent.search.status(sid)
+            if not st or st[0].status != "Running":
+                break
+            await sleep(0.5)
+        res = await TorrentManager.qbittorrent.search.results(id=sid, limit=60)
+        items = []
+        for r in res.results:
+            link = r.fileUrl or ""
+            if not link:
+                continue
+            items.append(
+                {
+                    "name": str(r.fileName or "Torrent"),
+                    "size": int(r.fileSize or 0),
+                    "size_str": get_readable_file_size(r.fileSize or 0),
+                    "seeds": int(r.nbSeeders or 0),
+                    "leeches": int(r.nbLeechers or 0),
+                    "link": str(link),
+                    "site": str(r.siteUrl or ""),
+                }
+            )
+        items.sort(key=lambda x: -x["seeds"])
+        return web.json_response({"results": items[:40]})
+    finally:
+        try:
+            await TorrentManager.qbittorrent.search.delete(sid)
+        except Exception:
+            pass
+
+
 async def start_tma_server():
     global _runner
     if _runner is not None:
@@ -479,6 +666,11 @@ async def start_tma_server():
     app.router.add_post("/internal/settings/user", handle_save_user_settings)
     app.router.add_post("/internal/settings/bot", handle_save_bot_settings)
     app.router.add_post("/internal/settings/user_limit", handle_save_user_limit)
+    app.router.add_get("/internal/torrent/session/{tsid}", handle_tor_session)
+    app.router.add_post("/internal/torrent/start", handle_tor_start)
+    app.router.add_get("/internal/torrent/files", handle_tor_files_get)
+    app.router.add_post("/internal/torrent/files", handle_tor_files_set)
+    app.router.add_get("/internal/torrent/search", handle_tor_search)
 
     _runner = web.AppRunner(app)
     await _runner.setup()

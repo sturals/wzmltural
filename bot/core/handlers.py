@@ -1,6 +1,6 @@
 # ruff: noqa: F403, F405
 
-from pyrogram.filters import command, regex, text
+from pyrogram.filters import command, document, regex, text
 from pyrogram.handlers import CallbackQueryHandler, EditedMessageHandler, MessageHandler
 from pyrogram.types import BotCommand
 
@@ -435,6 +435,27 @@ async def add_handlers():
     TgClient.bot.add_handler(CallbackQueryHandler(smart_init_cb, filters=regex("^smartinit")))
     TgClient.bot.add_handler(CallbackQueryHandler(smart_quality_cb, filters=regex("^smartq")))
     TgClient.bot.add_handler(CallbackQueryHandler(smart_action_cb, filters=regex("^smartdl")))
+    TgClient.bot.add_handler(CallbackQueryHandler(smart_torrent_cb, filters=regex("^smarttor")))
+    TgClient.bot.add_handler(
+        MessageHandler(
+            smart_magnet_handler,
+            filters=text
+            & regex(r"magnet:\?xt=urn:")
+            & ~regex(r"^/")
+            & CustomFilters.authorized
+            & ~CustomFilters.blacklisted,
+        ),
+        group=1,
+    )
+    TgClient.bot.add_handler(
+        MessageHandler(
+            smart_torrent_file_handler,
+            filters=document
+            & CustomFilters.authorized
+            & ~CustomFilters.blacklisted,
+        ),
+        group=1,
+    )
     TgClient.bot.add_handler(
         MessageHandler(
             smart_link_handler,

@@ -70,6 +70,11 @@ from .smart_ytdl import (
     smart_action_cb,
     webapp_cmd,
 )
+from .smart_torrent import (
+    smart_magnet_handler,
+    smart_torrent_file_handler,
+    smart_torrent_cb,
+)
 
 __all__ = [
     "memory_stats",
@@ -154,4 +159,7 @@ __all__ = [
     "smart_quality_cb",
     "smart_action_cb",
     "webapp_cmd",
+    "smart_magnet_handler",
+    "smart_torrent_file_handler",
+    "smart_torrent_cb",
 ]

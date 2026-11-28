@@ -193,3 +193,45 @@ async def tma_save_user_limit(request: Request):
     body = await request.json()
     body["uid"] = uid
     return await _proxy_bot("POST", "/internal/settings/user_limit", json_body=body)
+
+
+@router.get("/api/tma/torrent/session")
+async def tma_tor_session(request: Request, tsid: str = ""):
+    uid = _require_uid(request)
+    if not tsid:
+        raise HTTPException(status_code=400, detail="Missing tsid")
+    return await _proxy_bot(
+        "GET", f"/internal/torrent/session/{quote(tsid, safe='')}?uid={uid}"
+    )
+
+
+@router.post("/api/tma/torrent/start")
+async def tma_tor_start(request: Request):
+    uid = _require_uid(request)
+    body = await request.json()
+    body["uid"] = uid
+    return await _proxy_bot("POST", "/internal/torrent/start", json_body=body)
+
+
+@router.get("/api/tma/torrent/files")
+async def tma_tor_files_get(request: Request, gid: str = ""):
+    uid = _require_uid(request)
+    return await _proxy_bot(
+        "GET", f"/internal/torrent/files?gid={quote(gid, safe='')}&uid={uid}"
+    )
+
+
+@router.post("/api/tma/torrent/files")
+async def tma_tor_files_set(request: Request):
+    uid = _require_uid(request)
+    body = await request.json()
+    body["uid"] = uid
+    return await _proxy_bot("POST", "/internal/torrent/files", json_body=body)
+
+
+@router.get("/api/tma/torrent/search")
+async def tma_tor_search(request: Request, q: str = ""):
+    uid = _require_uid(request)
+    return await _proxy_bot(
+        "GET", f"/internal/torrent/search?q={quote(q, safe='')}&uid={uid}"
+    )

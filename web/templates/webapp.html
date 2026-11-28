@@ -450,7 +450,9 @@
 
   <div class="tabs">
     <button id="tab-dl-btn" class="tab-btn" onclick="switchTab('dl')"></button>
+    <button id="tab-tor-btn" class="tab-btn hidden" onclick="switchTab('tor')"></button>
     <button id="tab-q-btn" class="tab-btn" onclick="switchTab('queue')"></button>
+    <button id="tab-srch-btn" class="tab-btn" onclick="switchTab('search')"></button>
     <button id="tab-cmd-btn" class="tab-btn" onclick="switchTab('cmds')"></button>
     <button id="tab-cfg-btn" class="tab-btn" onclick="switchTab('cfg')"></button>
   </div>
@@ -514,8 +516,64 @@
     </div>
   </div>
 
+  <!-- TAB: TORRENT -->
+  <div id="pane-tor" class="hidden">
+    <div class="card">
+      <div class="section-label">🧲 Torrent / Magnet</div>
+      <div id="tor-title" class="video-title">...</div>
+      <div id="tor-kind" class="video-meta"></div>
+    </div>
+
+    <div class="card">
+      <div class="section-label" data-i18n="save_to"></div>
+      <div class="seg">
+        <button id="tmode-leech" class="seg-btn active" onclick="setTorMode('leech')" data-i18n="mode_tg"></button>
+        <button id="tmode-mirror" class="seg-btn" onclick="setTorMode('mirror')" data-i18n="mode_cloud"></button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-label" data-i18n="tor_engine"></div>
+      <div class="seg">
+        <button id="teng-qbit" class="seg-btn active" onclick="setTorEngine('qbit')">qBittorrent</button>
+        <button id="teng-aria2" class="seg-btn" onclick="setTorEngine('aria2')">Aria2</button>
+      </div>
+      <label class="row-check"><input type="checkbox" id="tor-select" /><span data-i18n="tor_opt_select"></span></label>
+      <label class="row-check"><input type="checkbox" id="tor-extract" /><span data-i18n="tor_opt_extract"></span></label>
+      <label class="row-check"><input type="checkbox" id="tor-compress" /><span data-i18n="tor_opt_compress"></span></label>
+      <label class="row-check"><input type="checkbox" id="tor-doc" /><span data-i18n="tor_opt_doc"></span></label>
+    </div>
+
+    <div class="card hidden" id="tor-cloud-card">
+      <div class="section-label" data-i18n="cloud_once"></div>
+      <input id="tor-rclone-input" type="text" placeholder="remote:folder/subfolder" />
+      <div style="margin-top:8px;">
+        <button class="btn btn-outline" onclick="openBrowser('tor')" data-i18n="browse_rclone"></button>
+      </div>
+      <div id="tor-browser" class="hidden"></div>
+    </div>
+
+    <div class="footer-bar">
+      <button id="tor-start-btn" class="btn" onclick="startTorrent()" data-i18n="start_dl"></button>
+    </div>
+  </div>
+
   <!-- TAB: QUEUE -->
   <div id="pane-queue" class="hidden">
+    <div class="card hidden" id="tor-files-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div class="section-label" style="margin:0;" data-i18n="tor_files_title"></div>
+        <button class="pill" style="padding:4px 9px; font-size:12px;" onclick="closeTorFiles()">✕</button>
+      </div>
+      <div class="pills" style="margin-bottom:8px;">
+        <button class="pill" onclick="filterTorFiles('video')" data-i18n="tor_only_video"></button>
+        <button class="pill" onclick="filterTorFiles('all')" data-i18n="tor_all_files"></button>
+        <button class="pill" onclick="filterTorFiles('none')" data-i18n="tor_none_files"></button>
+      </div>
+      <div id="tor-files-list" class="dir-list" style="margin-bottom:10px;"></div>
+      <button class="btn" onclick="applyTorFiles()" data-i18n="tor_apply_files"></button>
+    </div>
+
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
         <div class="section-label" style="margin:0;" data-i18n="active_tasks"></div>
@@ -523,6 +581,18 @@
       </div>
       <div id="queue-list"></div>
     </div>
+  </div>
+
+  <!-- TAB: SEARCH -->
+  <div id="pane-search" class="hidden">
+    <div class="card">
+      <div class="section-label" data-i18n="search_tor_title"></div>
+      <div style="display:flex; gap:8px;">
+        <input id="tor-search-input" type="search" onkeydown="if(event.key==='Enter')searchTorrents()" />
+        <button class="btn" style="width:auto; padding:10px 14px;" onclick="searchTorrents()">🔎</button>
+      </div>
+    </div>
+    <div id="tor-search-results"></div>
   </div>
 
   <!-- TAB: COMMANDS -->
@@ -582,6 +652,7 @@
 
     const params = new URLSearchParams(location.search);
     const sid = params.get("sid") || "";
+    const tsid = params.get("tsid") || "";
     const initData = tg ? tg.initData : "";
 
     const defaultLang = (() => {
@@ -594,8 +665,25 @@
     const I18N = {
       ru: {
         tab_dl: "🎬 Загрузка",
+        tab_tor: "🧲 Торрент",
         tab_q: "📋 Очередь",
+        tab_search: "🔎 Поиск",
         tab_cmds: "🧭 Команды",
+        tor_engine: "Движок торрента",
+        tor_opt_select: "Выбрать файлы после старта (в очереди)",
+        tor_opt_extract: "Распаковать архивы после скачивания",
+        tor_opt_compress: "Сжать в ZIP перед отправкой",
+        tor_opt_doc: "Отправить как документ",
+        tor_files_title: "📂 Выбор файлов торрента",
+        tor_only_video: "🎬 Только видео",
+        tor_all_files: "✅ Все",
+        tor_none_files: "⬜ Снять",
+        tor_apply_files: "🚀 Применить и качать",
+        tor_files_btn: "📂 Файлы",
+        search_tor_title: "🔎 Поиск торрентов по трекерам",
+        search_tor_ph: "Введите название фильма, сериала или игры...",
+        searching: "Ищу по трекерам...",
+        search_empty: "Ничего не найдено",
         tab_cfg: "⚙️ Настройки",
         sub_presets: "🎯 Пресеты",
         sub_user: "👤 Личные",
@@ -642,8 +730,25 @@
       },
       en: {
         tab_dl: "🎬 Download",
+        tab_tor: "🧲 Torrent",
         tab_q: "📋 Queue",
+        tab_search: "🔎 Search",
         tab_cmds: "🧭 Commands",
+        tor_engine: "Torrent Engine",
+        tor_opt_select: "Select files after start (in Queue)",
+        tor_opt_extract: "Extract archives after download",
+        tor_opt_compress: "Compress to ZIP before upload",
+        tor_opt_doc: "Send as Document",
+        tor_files_title: "📂 Torrent File Selection",
+        tor_only_video: "🎬 Video only",
+        tor_all_files: "✅ All",
+        tor_none_files: "⬜ None",
+        tor_apply_files: "🚀 Apply & Download",
+        tor_files_btn: "📂 Files",
+        search_tor_title: "🔎 Search Torrents",
+        search_tor_ph: "Enter movie, series, or game title...",
+        searching: "Searching trackers...",
+        search_empty: "Nothing found",
         tab_cfg: "⚙️ Settings",
         sub_presets: "🎯 Presets",
         sub_user: "👤 User",
@@ -885,8 +990,12 @@
 
     const state = {
       lang: defaultLang,
-      tab: sid ? "dl" : "queue",
+      tab: sid ? "dl" : tsid ? "tor" : "queue",
       mode: "leech",
+      torMode: "leech",
+      torEngine: "qbit",
+      torFilesGid: "",
+      torFilesData: [],
       quality: "1080p",
       subs: new Set(),
       cfgQuality: "1080p",
@@ -914,7 +1023,9 @@
       document.getElementById("lang-en").classList.toggle("active", state.lang === "en");
 
       document.getElementById("tab-dl-btn").textContent = t("tab_dl");
+      document.getElementById("tab-tor-btn").textContent = t("tab_tor");
       document.getElementById("tab-q-btn").textContent = t("tab_q");
+      document.getElementById("tab-srch-btn").textContent = t("tab_search");
       document.getElementById("tab-cmd-btn").textContent = t("tab_cmds");
       document.getElementById("tab-cfg-btn").textContent = t("tab_cfg");
 
@@ -922,6 +1033,8 @@
         el.textContent = t(el.getAttribute("data-i18n"));
       });
       document.getElementById("cmd-search").placeholder = t("search_cmd");
+      const tsInp = document.getElementById("tor-search-input");
+      if (tsInp) tsInp.placeholder = t("search_tor_ph");
       const nerdBtn = document.getElementById("nerd-toggle-btn");
       if (nerdBtn) nerdBtn.textContent = t("nerd_btn");
 
@@ -959,8 +1072,8 @@
 
     function switchTab(tab) {
       state.tab = tab;
-      const map = { dl: "tab-dl-btn", queue: "tab-q-btn", cmds: "tab-cmd-btn", cfg: "tab-cfg-btn" };
-      const panes = { dl: "pane-dl", queue: "pane-queue", cmds: "pane-cmds", cfg: "pane-cfg" };
+      const map = { dl: "tab-dl-btn", tor: "tab-tor-btn", queue: "tab-q-btn", search: "tab-srch-btn", cmds: "tab-cmd-btn", cfg: "tab-cfg-btn" };
+      const panes = { dl: "pane-dl", tor: "pane-tor", queue: "pane-queue", search: "pane-search", cmds: "pane-cmds", cfg: "pane-cfg" };
       Object.keys(panes).forEach((k) => {
         document.getElementById(panes[k]).classList.toggle("hidden", k !== tab);
         document.getElementById(map[k]).classList.toggle("active", k === tab);
@@ -1489,7 +1602,10 @@
             <div class="bar-wrap"><div class="bar-fill" style="width:${Math.min(100, Math.max(0, pct))}%"></div></div>
             <div class="task-meta">
               <span>⚡ ${tItem.speed} • ⏳ ${tItem.eta}</span>
-              <button class="btn btn-danger" onclick="cancelTask('${tItem.gid}')">${t("cancel")}</button>
+              <div style="display:flex;gap:6px;">
+                ${tItem.is_torrent ? `<button class="cmd-copy" onclick="openTorFiles('${tItem.gid}')">${t("tor_files_btn")}</button>` : ""}
+                <button class="btn btn-danger" onclick="cancelTask('${tItem.gid}')">${t("cancel")}</button>
+              </div>
             </div>
           `;
           box.appendChild(el);
@@ -1554,12 +1670,183 @@
       }
     }
 
+    function setTorMode(mode) {
+      state.torMode = mode;
+      document.getElementById("tmode-leech").classList.toggle("active", mode === "leech");
+      document.getElementById("tmode-mirror").classList.toggle("active", mode === "mirror");
+      document.getElementById("tor-cloud-card").classList.toggle("hidden", mode !== "mirror");
+    }
+
+    function setTorEngine(eng) {
+      state.torEngine = eng;
+      document.getElementById("teng-qbit").classList.toggle("active", eng === "qbit");
+      document.getElementById("teng-aria2").classList.toggle("active", eng === "aria2");
+    }
+
+    async function loadTorrentSession() {
+      try {
+        const data = await api(`/api/tma/torrent/session?tsid=${encodeURIComponent(tsid)}`);
+        document.getElementById("tor-title").textContent = data.name;
+        document.getElementById("tor-kind").textContent = data.is_magnet ? "Magnet Link" : ".torrent";
+        document.getElementById("tor-rclone-input").value = data.default_rclone_path || "";
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function startTorrent() {
+      const btn = document.getElementById("tor-start-btn");
+      btn.disabled = true;
+      btn.textContent = t("starting");
+      try {
+        await api("/api/tma/torrent/start", {
+          method: "POST",
+          body: JSON.stringify({
+            tsid,
+            mode: state.torMode,
+            engine: state.torEngine,
+            select_files: document.getElementById("tor-select").checked,
+            extract: document.getElementById("tor-extract").checked,
+            compress: document.getElementById("tor-compress").checked,
+            as_doc: document.getElementById("tor-doc").checked,
+            rclone_path: state.torMode === "mirror" ? document.getElementById("tor-rclone-input").value.trim() : null,
+          }),
+        });
+        showToast(t("started"));
+        if (tg) setTimeout(() => tg.close(), 450);
+      } catch (e) {
+        showToast(e.message);
+        btn.disabled = false;
+        btn.textContent = t("start_dl");
+      }
+    }
+
+    async function openTorFiles(gid) {
+      state.torFilesGid = gid;
+      const panel = document.getElementById("tor-files-panel");
+      const list = document.getElementById("tor-files-list");
+      panel.classList.remove("hidden");
+      list.innerHTML = `<div class="dir-item">${t("dirs_loading")}</div>`;
+      try {
+        const data = await api(`/api/tma/torrent/files?gid=${encodeURIComponent(gid)}`);
+        state.torFilesData = data.files || [];
+        renderTorFilesList();
+      } catch (e) {
+        list.innerHTML = `<div class="dir-item">${e.message}</div>`;
+      }
+    }
+
+    function renderTorFilesList() {
+      const list = document.getElementById("tor-files-list");
+      list.innerHTML = "";
+      state.torFilesData.forEach((f) => {
+        const row = document.createElement("label");
+        row.className = "dir-item";
+        row.style.gap = "8px";
+        row.innerHTML = `
+          <span style="display:flex;align-items:center;gap:8px;overflow:hidden;">
+            <input type="checkbox" class="tor-fchk" data-idx="${f.index}" ${f.selected ? "checked" : ""} />
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.name}</span>
+          </span>
+          <span style="color:var(--hint);font-size:11.5px;flex-shrink:0;">${f.size_str}</span>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function filterTorFiles(mode) {
+      const videoExts = /\.(mp4|mkv|avi|mov|webm|m4v|ts)$/i;
+      document.querySelectorAll(".tor-fchk").forEach((chk) => {
+        const idx = parseInt(chk.getAttribute("data-idx"), 10);
+        const f = state.torFilesData.find((x) => x.index === idx);
+        if (mode === "all") chk.checked = true;
+        else if (mode === "none") chk.checked = false;
+        else if (mode === "video") chk.checked = Boolean(f && videoExts.test(f.name));
+      });
+    }
+
+    function closeTorFiles() {
+      document.getElementById("tor-files-panel").classList.add("hidden");
+    }
+
+    async function applyTorFiles() {
+      const selected = [];
+      document.querySelectorAll(".tor-fchk:checked").forEach((chk) => {
+        selected.push(parseInt(chk.getAttribute("data-idx"), 10));
+      });
+      try {
+        await api("/api/tma/torrent/files", {
+          method: "POST",
+          body: JSON.stringify({ gid: state.torFilesGid, selected }),
+        });
+        showToast(t("started"));
+        closeTorFiles();
+        loadQueue();
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function searchTorrents() {
+      const q = (document.getElementById("tor-search-input").value || "").trim();
+      if (!q) return;
+      const box = document.getElementById("tor-search-results");
+      box.innerHTML = `<div class="card"><div class="empty">${t("searching")}</div></div>`;
+      try {
+        const data = await api(`/api/tma/torrent/search?q=${encodeURIComponent(q)}`);
+        const res = data.results || [];
+        if (!res.length) {
+          box.innerHTML = `<div class="card"><div class="empty">${t("search_empty")}</div></div>`;
+          return;
+        }
+        box.innerHTML = "";
+        res.forEach((item) => {
+          const card = document.createElement("div");
+          card.className = "card";
+          card.innerHTML = `
+            <div class="task-name">${item.name}</div>
+            <div class="video-meta" style="margin-bottom:8px;">📦 ${item.size_str} • 🌱 ${item.seeds} • 🔻 ${item.leeches}</div>
+            <div class="seg">
+              <button class="seg-btn" style="padding:8px;">${t("mode_tg")}</button>
+              <button class="seg-btn" style="padding:8px;">${t("mode_cloud")}</button>
+            </div>
+          `;
+          const btns = card.querySelectorAll("button");
+          btns[0].onclick = () => quickStartSearchTor(item.link, "leech");
+          btns[1].onclick = () => quickStartSearchTor(item.link, "mirror");
+          box.appendChild(card);
+        });
+      } catch (e) {
+        box.innerHTML = `<div class="card"><div class="empty">${e.message}</div></div>`;
+      }
+    }
+
+    async function quickStartSearchTor(link, mode) {
+      try {
+        await api("/api/tma/torrent/start", {
+          method: "POST",
+          body: JSON.stringify({ link, mode, engine: "qbit" }),
+        });
+        showToast(t("started"));
+        switchTab("queue");
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
     applyI18n();
     if (sid) {
+      document.getElementById("tab-tor-btn").classList.add("hidden");
       switchTab("dl");
       loadSession();
+    } else if (tsid) {
+      document.getElementById("tab-dl-btn").classList.add("hidden");
+      document.getElementById("tab-tor-btn").classList.remove("hidden");
+      switchTab("tor");
+      loadTorrentSession();
     } else {
       document.getElementById("tab-dl-btn").classList.add("hidden");
+      document.getElementById("tab-tor-btn").classList.add("hidden");
       switchTab("queue");
     }
   </script>
