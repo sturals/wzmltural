@@ -92,25 +92,25 @@ def _build_ytdl_format(
             qual = (
                 f"bv*[height<={height}][vcodec^=avc1]+{audio_format_id}"
                 f"/bv*[height<={height}]+{audio_format_id}"
-                f"/bv*+{audio_format_id}/b[height<={height}]"
+                f"/bv*+{audio_format_id}/b[height<={height}]/bv*+ba/b"
             )
             opt.setdefault("merge_output_format", "mp4")
         else:
             qual = (
                 f"bv*[height<={height}]+{audio_format_id}"
-                f"/bv*+{audio_format_id}/b[height<={height}]"
+                f"/bv*+{audio_format_id}/b[height<={height}]/bv*+ba/b"
             )
     elif use_avc:
         qual = (
             f"bv*[height<={height}][vcodec^=avc1][ext=mp4]+ba[ext=m4a]"
             f"/bv*[height<={height}][ext=mp4]+ba[ext=m4a]"
-            f"/bv*[height<={height}]+ba/b[height<={height}]"
+            f"/bv*[height<={height}]+ba/b[height<={height}]/bv*+ba/b"
         )
         opt.setdefault("merge_output_format", "mp4")
     else:
         qual = (
             f"bv*[height<={height}][ext=mp4]+ba[ext=m4a]"
-            f"/bv*[height<={height}]+ba/b[height<={height}]"
+            f"/bv*[height<={height}]+ba/b[height<={height}]/bv*+ba/b"
         )
 
     if subs_langs:
