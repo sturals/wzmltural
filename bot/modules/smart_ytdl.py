@@ -36,6 +36,8 @@ _URL_RE = r"https?://[^\s<>\"']+"
 _SESSION_TTL = 7200
 
 QUALITY_PRESETS = {
+    "360p": {"label": "360p SD", "height": 360},
+    "480p": {"label": "480p SD", "height": 480},
     "720p": {"label": "720p HD", "height": 720},
     "1080p": {"label": "1080p FHD", "height": 1080},
     "2k": {"label": "2K (1440p)", "height": 1440},
