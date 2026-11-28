@@ -13,14 +13,21 @@ from ..helper.ext_utils.bot_utils import cmd_exec, update_user_ldata
 from ..helper.ext_utils.db_handler import database
 from ..helper.ext_utils.status_utils import get_readable_file_size, get_task_by_gid
 from ..helper.telegram_helper.message_utils import send_status_message
-from ..modules.smart_torrent import launch_smart_torrent, serialize_torrent_session
+from ..modules.smart_torrent import (
+    SMART_TORRENT_SESSIONS,
+    _extract_magnet_name,
+    launch_smart_torrent,
+    serialize_torrent_session,
+)
 from ..modules.smart_ytdl import (
     QUALITY_PRESETS,
+    create_smart_session_from_url,
     get_user_preset,
     launch_smart_ytdl,
     serialize_session_for_tma,
 )
 from .config_manager import BinConfig, Config
+from .tg_client import TgClient
 from .torrent_manager import TorrentManager
 
 _runner = None
@@ -657,6 +664,47 @@ async def handle_tor_search(request: web.Request):
             pass
 
 
+async def handle_analyze_url(request: web.Request):
+    from secrets import token_hex
+    from ..helper.ext_utils.links_utils import is_magnet, is_url
+
+    body = await request.json()
+    uid = int(body.get("uid") or 0)
+    url = str(body.get("url") or "").strip()
+    if not _is_uid_allowed(uid):
+        return web.json_response({"error": "Unauthorized user"}, status=403)
+    if not url:
+        return web.json_response({"error": "Missing URL"}, status=400)
+
+    if is_magnet(url):
+        tsid = token_hex(6)
+        status_msg = await TgClient.bot.send_message(
+            chat_id=uid,
+            text=f"🧲 <b>Торрент из виджета:</b>\n<code>{_extract_magnet_name(url)}</code>",
+        )
+        status_msg.from_user = await TgClient.bot.get_users(uid)
+        SMART_TORRENT_SESSIONS[tsid] = {
+            "tsid": tsid,
+            "user_id": uid,
+            "chat_id": uid,
+            "message": status_msg,
+            "status_msg": status_msg,
+            "link": url,
+            "name": _extract_magnet_name(url),
+            "is_magnet": True,
+            "created_at": time(),
+        }
+        return web.json_response({"kind": "torrent", "tsid": tsid})
+
+    if not is_url(url):
+        return web.json_response({"error": "Invalid URL"}, status=400)
+
+    ok, res = await create_smart_session_from_url(uid, url)
+    if ok:
+        return web.json_response({"kind": "ytdl", "sid": res})
+    return web.json_response({"kind": "direct", "url": url})
+
+
 async def start_tma_server():
     global _runner
     if _runner is not None:
@@ -680,6 +728,7 @@ async def start_tma_server():
     app.router.add_get("/internal/torrent/files", handle_tor_files_get)
     app.router.add_post("/internal/torrent/files", handle_tor_files_set)
     app.router.add_get("/internal/torrent/search", handle_tor_search)
+    app.router.add_post("/internal/analyze", handle_analyze_url)
 
     _runner = web.AppRunner(app)
     await _runner.setup()

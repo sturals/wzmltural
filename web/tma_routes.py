@@ -235,3 +235,11 @@ async def tma_tor_search(request: Request, q: str = ""):
     return await _proxy_bot(
         "GET", f"/internal/torrent/search?q={quote(q, safe='')}&uid={uid}"
     )
+
+
+@router.post("/api/tma/analyze")
+async def tma_analyze(request: Request):
+    uid = _require_uid(request)
+    body = await request.json()
+    body["uid"] = uid
+    return await _proxy_bot("POST", "/internal/analyze", json_body=body)

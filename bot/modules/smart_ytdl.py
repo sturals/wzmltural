@@ -490,6 +490,45 @@ async def launch_smart_ytdl(
     return True, "ok"
 
 
+async def create_smart_session_from_url(uid: int, url: str) -> tuple[bool, str]:
+    u_dict = user_data.get(uid) or {}
+    cookie_to_use = get_cookie_file(u_dict)
+    options = {
+        "usenetrc": True,
+        "cookiefile": cookie_to_use,
+        "playlist_items": "0",
+    }
+    try:
+        info = await sync_to_async(extract_info, url, options)
+    except Exception as e:
+        return False, str(e)[:250]
+    if not isinstance(info, dict):
+        return False, "Не удалось получить информацию о видео"
+
+    status_msg = await TgClient.bot.send_message(
+        chat_id=uid,
+        text=f"🔍 <b>Подготовлено через виджет:</b>\n<code>{escape(url[:120])}</code>",
+    )
+    user_obj = await TgClient.bot.get_users(uid)
+    status_msg.from_user = user_obj
+
+    async with _SESSIONS_LOCK:
+        _cleanup_sessions()
+        sid = token_hex(6)
+        SMART_SESSIONS[sid] = {
+            "sid": sid,
+            "user_id": uid,
+            "chat_id": uid,
+            "message": status_msg,
+            "status_msg": status_msg,
+            "url": url,
+            "info": info,
+            "temp_quality": None,
+            "created_at": time(),
+        }
+    return True, sid
+
+
 @new_task
 async def smart_link_handler(client, message):
     if Config.DISABLE_YTDLP:

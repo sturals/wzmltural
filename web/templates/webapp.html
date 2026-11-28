@@ -560,6 +560,20 @@
 
   <!-- TAB: QUEUE -->
   <div id="pane-queue" class="hidden">
+    <div class="card">
+      <div class="section-label" data-i18n="quick_link_title"></div>
+      <div style="display:flex; gap:8px;">
+        <input id="quick-url-input" type="text" onkeydown="if(event.key==='Enter')analyzeQuickUrl()" />
+        <button id="quick-url-btn" class="btn" style="width:auto; padding:10px 14px;" onclick="analyzeQuickUrl()">🚀</button>
+      </div>
+      <div id="quick-direct-box" class="hidden" style="margin-top:10px;">
+        <div class="seg">
+          <button class="seg-btn" onclick="startDirectUrl('leech')" data-i18n="mode_tg"></button>
+          <button class="seg-btn" onclick="startDirectUrl('mirror')" data-i18n="mode_cloud"></button>
+        </div>
+      </div>
+    </div>
+
     <div class="card hidden" id="tor-files-panel">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
         <div class="section-label" style="margin:0;" data-i18n="tor_files_title"></div>
@@ -651,8 +665,8 @@
     }
 
     const params = new URLSearchParams(location.search);
-    const sid = params.get("sid") || "";
-    const tsid = params.get("tsid") || "";
+    let sid = params.get("sid") || "";
+    let tsid = params.get("tsid") || "";
     const initData = tg ? tg.initData : "";
 
     const defaultLang = (() => {
@@ -684,6 +698,8 @@
         search_tor_ph: "Введите название фильма, сериала или игры...",
         searching: "Ищу по трекерам...",
         search_empty: "Ничего не найдено",
+        quick_link_title: "⚡ Быстрый запуск по ссылке",
+        quick_link_ph: "Вставьте ссылку на видео, magnet или файл...",
         tab_cfg: "⚙️ Настройки",
         sub_presets: "🎯 Пресеты",
         sub_user: "👤 Личные",
@@ -749,6 +765,8 @@
         search_tor_ph: "Enter movie, series, or game title...",
         searching: "Searching trackers...",
         search_empty: "Nothing found",
+        quick_link_title: "⚡ Quick Start by Link",
+        quick_link_ph: "Paste video URL, magnet link, or direct file URL...",
         tab_cfg: "⚙️ Settings",
         sub_presets: "🎯 Presets",
         sub_user: "👤 User",
@@ -1035,6 +1053,8 @@
       document.getElementById("cmd-search").placeholder = t("search_cmd");
       const tsInp = document.getElementById("tor-search-input");
       if (tsInp) tsInp.placeholder = t("search_tor_ph");
+      const qInp = document.getElementById("quick-url-input");
+      if (qInp) qInp.placeholder = t("quick_link_ph");
       const nerdBtn = document.getElementById("nerd-toggle-btn");
       if (nerdBtn) nerdBtn.textContent = t("nerd_btn");
 
@@ -1833,6 +1853,63 @@
         });
       } catch (e) {
         box.innerHTML = `<div class="card"><div class="empty">${e.message}</div></div>`;
+      }
+    }
+
+    let quickDirectUrl = "";
+
+    async function analyzeQuickUrl() {
+      const inp = document.getElementById("quick-url-input");
+      const btn = document.getElementById("quick-url-btn");
+      const dbox = document.getElementById("quick-direct-box");
+      const url = (inp && inp.value || "").trim();
+      if (!url) return;
+      dbox.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "⏳";
+      try {
+        const res = await api("/api/tma/analyze", {
+          method: "POST",
+          body: JSON.stringify({ url }),
+        });
+        if (res.kind === "ytdl" && res.sid) {
+          sid = res.sid;
+          document.getElementById("tab-dl-btn").classList.remove("hidden");
+          switchTab("dl");
+          loadSession();
+          inp.value = "";
+        } else if (res.kind === "torrent" && res.tsid) {
+          tsid = res.tsid;
+          document.getElementById("tab-tor-btn").classList.remove("hidden");
+          switchTab("tor");
+          loadTorrentSession();
+          inp.value = "";
+        } else if (res.kind === "direct") {
+          quickDirectUrl = res.url;
+          dbox.classList.remove("hidden");
+        }
+      } catch (e) {
+        showToast(e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🚀";
+      }
+    }
+
+    async function startDirectUrl(mode) {
+      if (!quickDirectUrl) return;
+      try {
+        await api("/api/tma/torrent/start", {
+          method: "POST",
+          body: JSON.stringify({ link: quickDirectUrl, mode, engine: "aria2" }),
+        });
+        showToast(t("started"));
+        document.getElementById("quick-direct-box").classList.add("hidden");
+        document.getElementById("quick-url-input").value = "";
+        quickDirectUrl = "";
+        loadQueue();
+      } catch (e) {
+        showToast(e.message);
       }
     }
 
