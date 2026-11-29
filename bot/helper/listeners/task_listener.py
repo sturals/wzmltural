@@ -103,6 +103,11 @@ class TaskListener(TaskConfig):
         )
         if self.tag:
             act["tag"] = self.tag
+        if getattr(self, "user", None):
+            bot_cache.setdefault("user_profiles", {})[self.user_id] = {
+                "username": getattr(self.user, "username", "") or "",
+                "name": getattr(self.user, "full_name", "") or "",
+            }
         act["total"] += 1
         now_ts = time()
         act["timestamps"] = [t for t in act["timestamps"] if now_ts - t < 900][-50:]

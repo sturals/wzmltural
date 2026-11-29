@@ -356,6 +356,19 @@ def update_user_ldata(id_, key, value):
     user_data[id_][key] = value
 
 
+def get_user_vps_folder(user_id: int) -> str:
+    if user_id == Config.OWNER_ID:
+        return ""
+    u_dict = user_data.setdefault(user_id, {})
+    tok = u_dict.get("VPS_FOLDER_TOKEN")
+    if not tok:
+        from secrets import token_hex
+
+        tok = f"u_{token_hex(6)}"
+        u_dict["VPS_FOLDER_TOKEN"] = tok
+    return tok
+
+
 def fetch_drive_cat(user_id, force=False):
     user_dict = user_data.get(user_id, {})
     if (Config.DRIVE_CATEGORY_MODE and user_dict.get("drive_cat_mode", False)) or force:

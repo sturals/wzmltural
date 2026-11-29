@@ -358,10 +358,16 @@ def _build_users_overview() -> list[dict]:
             if u_dict.get("AUTH")
             else "user"
         )
+        prof = (bot_cache.get("user_profiles") or {}).get(uid) or {}
+        uname = prof.get("username") or ""
+        disp_name = prof.get("name") or act.get("tag") or f"ID {uid}"
+        profile_url = f"https://t.me/{uname}" if uname else f"tg://user?id={uid}"
         rows.append(
             {
                 "uid": uid,
-                "tag": str(act.get("tag") or f"ID {uid}"),
+                "tag": str(disp_name),
+                "username": str(uname),
+                "profile_url": profile_url,
                 "role": role,
                 "maxtask": int(u_dict.get("maxtask", 0) or 0),
                 "active": active,
@@ -710,8 +716,21 @@ async def handle_analyze_url(request: web.Request):
 _VPS_FILES_ROOT = "/root/downloads"
 
 
-def _safe_vps_path(subpath: str) -> str | None:
-    root = ospath.realpath(_VPS_FILES_ROOT)
+def _user_vps_root(uid: int) -> tuple[str, str]:
+    base = ospath.realpath(_VPS_FILES_ROOT)
+    if uid == Config.OWNER_ID:
+        return base, ""
+    from ..helper.ext_utils.bot_utils import get_user_vps_folder
+
+    ufolder = get_user_vps_folder(uid)
+    user_root = ospath.realpath(ospath.join(base, ufolder))
+    if not user_root.startswith(base + ospath.sep):
+        return base, ""
+    return user_root, ufolder
+
+
+def _safe_vps_path(subpath: str, base_root: str | None = None) -> str | None:
+    root = ospath.realpath(base_root or _VPS_FILES_ROOT)
     rel = (subpath or "").strip().lstrip("/\\")
     target = ospath.realpath(ospath.join(root, rel)) if rel else root
     if target != root and not target.startswith(root + ospath.sep):
@@ -721,16 +740,18 @@ def _safe_vps_path(subpath: str) -> str | None:
 
 async def handle_vps_files_list(request: web.Request):
     uid = int(request.query.get("uid") or 0)
-    if uid != Config.OWNER_ID:
-        return web.json_response({"error": "Owner only"}, status=403)
+    if not _is_uid_allowed(uid):
+        return web.json_response({"error": "Unauthorized user"}, status=403)
+    user_root, ufolder = _user_vps_root(uid)
     subpath = (request.query.get("path") or "").strip().strip("/")
-    target = _safe_vps_path(subpath)
+    target = _safe_vps_path(subpath, user_root)
     if not target:
         return web.json_response({"error": "Invalid path"}, status=400)
     if not ospath.exists(target):
         return web.json_response(
             {
                 "path": subpath,
+                "prefix": ufolder,
                 "items": [],
                 "disk_free": "",
                 "disk_total": "",
@@ -739,8 +760,8 @@ async def handle_vps_files_list(request: web.Request):
         )
     try:
         du = disk_usage(target)
-        disk_free = get_readable_file_size(du.free)
-        disk_total = get_readable_file_size(du.total)
+        disk_free = get_readable_file_size(du.free) if uid == Config.OWNER_ID else ""
+        disk_total = get_readable_file_size(du.total) if uid == Config.OWNER_ID else ""
     except Exception:
         disk_free, disk_total = "", ""
 
@@ -765,6 +786,7 @@ async def handle_vps_files_list(request: web.Request):
     return web.json_response(
         {
             "path": subpath,
+            "prefix": ufolder,
             "items": items,
             "disk_free": disk_free,
             "disk_total": disk_total,
@@ -776,11 +798,14 @@ async def handle_vps_files_list(request: web.Request):
 async def handle_vps_files_delete(request: web.Request):
     body = await request.json()
     uid = int(body.get("uid") or 0)
-    if uid != Config.OWNER_ID:
-        return web.json_response({"error": "Owner only"}, status=403)
+    if not _is_uid_allowed(uid):
+        return web.json_response({"error": "Unauthorized user"}, status=403)
+    user_root, _ = _user_vps_root(uid)
 
     if body.get("all"):
-        root = _safe_vps_path("")
+        if uid != Config.OWNER_ID:
+            return web.json_response({"error": "Owner only"}, status=403)
+        root = _safe_vps_path("", user_root)
         if root and ospath.exists(root):
             for name in listdir(root):
                 full = ospath.join(root, name)
@@ -796,8 +821,8 @@ async def handle_vps_files_delete(request: web.Request):
     subpath = str(body.get("path") or "").strip().strip("/")
     if not subpath:
         return web.json_response({"error": "Missing path"}, status=400)
-    target = _safe_vps_path(subpath)
-    root = _safe_vps_path("")
+    target = _safe_vps_path(subpath, user_root)
+    root = _safe_vps_path("", user_root)
     if not target or target == root:
         return web.json_response({"error": "Invalid path"}, status=400)
     if not ospath.exists(target):
@@ -806,6 +831,51 @@ async def handle_vps_files_delete(request: web.Request):
         rmtree(target, ignore_errors=True)
     else:
         os_remove(target)
+    return web.json_response({"ok": True})
+
+
+async def handle_tg_files_list(request: web.Request):
+    uid = int(request.query.get("uid") or 0)
+    if not _is_uid_allowed(uid):
+        return web.json_response({"error": "Unauthorized user"}, status=403)
+    is_owner = uid == Config.OWNER_ID
+    docs = await database.get_leech_history(uid, is_owner=is_owner)
+    items = []
+    for d in docs:
+        items.append(
+            {
+                "id": str(d.get("_id", "")),
+                "user_id": int(d.get("user_id", 0)),
+                "chat_id": int(d.get("chat_id", 0)),
+                "msg_id": int(d.get("msg_id", 0)),
+                "file_name": str(d.get("file_name", "File")),
+                "size_str": get_readable_file_size(int(d.get("size", 0) or 0)),
+                "link": str(d.get("link", "")),
+                "created_at": float(d.get("created_at", 0) or 0),
+            }
+        )
+    return web.json_response({"items": items, "is_owner": is_owner})
+
+
+async def handle_tg_files_delete(request: web.Request):
+    body = await request.json()
+    uid = int(body.get("uid") or 0)
+    doc_id = str(body.get("id") or "").strip()
+    if not _is_uid_allowed(uid):
+        return web.json_response({"error": "Unauthorized user"}, status=403)
+    if not doc_id:
+        return web.json_response({"error": "Missing id"}, status=400)
+    res = await database.delete_leech_history(doc_id, uid, is_owner=(uid == Config.OWNER_ID))
+    if res is False:
+        return web.json_response({"error": "Access denied"}, status=403)
+    if res is None:
+        return web.json_response({"error": "Not found"}, status=404)
+    chat_id, msg_id = res
+    if chat_id and msg_id and TgClient.bot:
+        try:
+            await TgClient.bot.delete_messages(chat_id=chat_id, message_ids=msg_id)
+        except Exception as e:
+            LOGGER.warning(f"Could not delete TG message {chat_id}/{msg_id}: {e}")
     return web.json_response({"ok": True})
 
 
@@ -835,6 +905,8 @@ async def start_tma_server():
     app.router.add_post("/internal/analyze", handle_analyze_url)
     app.router.add_get("/internal/vps_files", handle_vps_files_list)
     app.router.add_post("/internal/vps_files/delete", handle_vps_files_delete)
+    app.router.add_get("/internal/tg_files", handle_tg_files_list)
+    app.router.add_post("/internal/tg_files/delete", handle_tg_files_delete)
 
     _runner = web.AppRunner(app)
     await _runner.setup()

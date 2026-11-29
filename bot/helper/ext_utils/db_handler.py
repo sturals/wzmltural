@@ -501,5 +501,58 @@ class DbManager:
             return
         await self.db[name][_part()].drop()
 
+    async def add_leech_history(
+        self, user_id: int, chat_id: int, msg_id: int, file_name: str, size: int, link: str
+    ):
+        if self._return:
+            return
+        try:
+            await self.db.leech_history[_part()].insert_one(
+                {
+                    "_id": _new_uuid(),
+                    "user_id": int(user_id),
+                    "chat_id": int(chat_id),
+                    "msg_id": int(msg_id),
+                    "file_name": str(file_name),
+                    "size": int(size),
+                    "link": str(link or ""),
+                    "created_at": time(),
+                }
+            )
+        except PyMongoError as e:
+            LOGGER.warning(f"add_leech_history error: {e}")
+
+    async def get_leech_history(self, user_id: int, is_owner: bool = False, limit: int = 80):
+        if self._return:
+            return []
+        try:
+            filt = {} if is_owner else {"user_id": int(user_id)}
+            cursor = (
+                self.db.leech_history[_part()]
+                .find(filt)
+                .sort("created_at", -1)
+                .limit(limit)
+            )
+            return [doc async for doc in cursor]
+        except PyMongoError as e:
+            LOGGER.warning(f"get_leech_history error: {e}")
+            return []
+
+    async def delete_leech_history(self, doc_id: str, user_id: int, is_owner: bool = False):
+        if self._return:
+            return None
+        try:
+            col = self.db.leech_history[_part()]
+            doc = await col.find_one({"_id": doc_id})
+            if not doc:
+                return None
+            if not is_owner and int(doc.get("user_id", 0)) != int(user_id):
+                return False
+            await col.delete_one({"_id": doc_id})
+            return int(doc.get("chat_id", 0)), int(doc.get("msg_id", 0))
+        except PyMongoError as e:
+            LOGGER.warning(f"delete_leech_history error: {e}")
+            return None
+
 
 database = DbManager()

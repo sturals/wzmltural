@@ -65,19 +65,22 @@
 
     .tabs {
       display: flex;
-      gap: 6px;
+      gap: 4px;
       background: var(--sec-bg);
       padding: 4px;
       border-radius: 12px;
       margin-bottom: 14px;
       border: 1px solid var(--border);
+      overflow-x: auto;
+      scrollbar-width: none;
     }
+    .tabs::-webkit-scrollbar { display: none; }
     .tab-btn {
-      flex: 1;
+      flex: 1 0 auto;
       border: none;
       background: transparent;
       color: var(--hint);
-      padding: 9px 4px;
+      padding: 9px 8px;
       border-radius: 9px;
       font-size: 12px;
       font-weight: 600;
@@ -140,13 +143,16 @@
       gap: 8px;
     }
     .seg-btn {
-      padding: 11px 10px;
+      padding: 10px 8px;
       border-radius: 11px;
       border: 1px solid var(--border);
       background: var(--bg);
       color: var(--text);
       font-weight: 600;
-      font-size: 13px;
+      font-size: 12.5px;
+      line-height: 1.25;
+      white-space: normal;
+      word-break: break-word;
       cursor: pointer;
     }
     .seg-btn.active {
@@ -625,7 +631,7 @@
       <button id="sub-presets-btn" class="subtab-btn active" onclick="switchCfgSub('presets')" data-i18n="sub_presets"></button>
       <button id="sub-user-btn" class="subtab-btn" onclick="switchCfgSub('user')" data-i18n="sub_user"></button>
       <button id="sub-bot-btn" class="subtab-btn hidden" onclick="switchCfgSub('bot')" data-i18n="sub_bot"></button>
-      <button id="sub-files-btn" class="subtab-btn hidden" onclick="switchCfgSub('files')" data-i18n="sub_files"></button>
+      <button id="sub-files-btn" class="subtab-btn" onclick="switchCfgSub('files')" data-i18n="sub_files"></button>
     </div>
 
     <div id="cfg-sub-presets">
@@ -661,16 +667,24 @@
     <div id="cfg-sub-files" class="hidden">
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+          <div class="section-label" style="margin:0;" data-i18n="tg_files_title"></div>
+          <button class="cmd-copy" onclick="loadTgFiles()">↻</button>
+        </div>
+        <div id="tg-files-list" class="dir-list" style="max-height:280px;"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
           <div>
             <div class="section-label" style="margin:0;" data-i18n="vps_files_title"></div>
             <div id="vps-disk-info" class="set-key"></div>
           </div>
           <div style="display:flex; gap:6px;">
             <button class="cmd-copy" onclick="loadVpsFiles(vpsFilesPath)">↻</button>
-            <button class="btn btn-danger" onclick="clearAllVpsFiles()" data-i18n="vps_clear_all"></button>
+            <button id="vps-clear-all-btn" class="btn btn-danger hidden" onclick="clearAllVpsFiles()" data-i18n="vps_clear_all"></button>
           </div>
         </div>
-        <div id="vps-files-list" class="dir-list" style="max-height:420px;"></div>
+        <div id="vps-files-list" class="dir-list" style="max-height:360px;"></div>
       </div>
     </div>
   </div>
@@ -723,7 +737,9 @@
         sub_user: "👤 Личные",
         sub_bot: "🤖 Бот",
         sub_files: "📁 Файлы",
-        vps_files_title: "Файлы на VPS (/srv/vps_files)",
+        vps_files_title: "☁️ Файлы на VPS",
+        tg_files_title: "📥 Файлы в Telegram",
+        tg_open_msg: "↗️ Открыть",
         vps_clear_all: "🧹 Очистить всё",
         vps_empty: "Папка пуста",
         vps_deleted: "🗑 Удалено",
@@ -796,7 +812,9 @@
         sub_user: "👤 User",
         sub_bot: "🤖 Bot",
         sub_files: "📁 Files",
-        vps_files_title: "VPS Files (/srv/vps_files)",
+        vps_files_title: "☁️ VPS Files",
+        tg_files_title: "📥 Telegram Files",
+        tg_open_msg: "↗️ Open",
         vps_clear_all: "🧹 Clear All",
         vps_empty: "Folder is empty",
         vps_deleted: "🗑 Deleted",
@@ -1396,11 +1414,12 @@
         const stats = isRu
           ? `Сейчас: <b>${u.active}</b> • 15 мин: <b>${u.recent_15m}</b> • Всего: <b>${u.total}</b>`
           : `Active: <b>${u.active}</b> • 15m: <b>${u.recent_15m}</b> • Total: <b>${u.total}</b>`;
+        const unameHtml = u.username ? ` <span class="set-key">@${u.username}</span>` : "";
         html += `
           <div class="set-row">
             <div class="set-head">
               <div>
-                <div class="set-title">${u.tag} <span class="set-key">[${u.role}]</span> ${badge}</div>
+                <div class="set-title"><a href="#" onclick="openUserProfile('${u.profile_url}');return false;" style="color:var(--btn);text-decoration:none;">👤 ${u.tag}${unameHtml}</a> <span class="set-key">[${u.role}]</span> ${badge}</div>
                 <div class="set-desc" style="margin-bottom:0;">${stats}</div>
               </div>
               <div style="display:flex;gap:6px;align-items:center;">
@@ -1428,12 +1447,89 @@
       }
     }
 
+    function openUserProfile(url) {
+      if (!url) return;
+      if (tg && url.startsWith("https://t.me/") && typeof tg.openTelegramLink === "function") {
+        tg.openTelegramLink(url);
+      } else if (tg && typeof tg.openLink === "function") {
+        tg.openLink(url);
+      } else {
+        window.open(url, "_blank");
+      }
+    }
+
     function switchCfgSub(sub) {
       ["presets", "user", "bot", "files"].forEach((s) => {
         document.getElementById(`cfg-sub-${s}`).classList.toggle("hidden", s !== sub);
         document.getElementById(`sub-${s}-btn`).classList.toggle("active", s === sub);
       });
-      if (sub === "files") loadVpsFiles(vpsFilesPath);
+      if (sub === "files") {
+        loadTgFiles();
+        loadVpsFiles(vpsFilesPath);
+      }
+    }
+
+    async function loadTgFiles() {
+      const box = document.getElementById("tg-files-list");
+      if (!box) return;
+      box.innerHTML = `<div class="dir-item">${t("dirs_loading")}</div>`;
+      try {
+        const data = await api("/api/tma/tg_files");
+        const items = data.items || [];
+        box.innerHTML = "";
+        if (!items.length) {
+          const emp = document.createElement("div");
+          emp.className = "empty";
+          emp.textContent = t("vps_empty");
+          box.appendChild(emp);
+          return;
+        }
+        items.forEach((it) => {
+          const row = document.createElement("div");
+          row.className = "dir-item";
+          row.style.alignItems = "flex-start";
+          row.style.gap = "8px";
+          const nameEl = document.createElement("span");
+          nameEl.style.cssText = "flex:1;min-width:0;word-break:break-word;white-space:normal;line-height:1.35;font-size:12.5px;";
+          nameEl.textContent = `${it.file_name}`;
+          const right = document.createElement("span");
+          right.style.cssText = "display:flex;align-items:center;gap:6px;flex-shrink:0;";
+          const sz = document.createElement("span");
+          sz.style.cssText = "color:var(--hint);font-size:11.5px;";
+          sz.textContent = it.size_str;
+          right.appendChild(sz);
+
+          if (it.link) {
+            const goBtn = document.createElement("button");
+            goBtn.className = "cmd-copy";
+            goBtn.textContent = t("tg_open_msg");
+            goBtn.onclick = () => openUserProfile(it.link);
+            right.appendChild(goBtn);
+          }
+
+          const delBtn = document.createElement("button");
+          delBtn.className = "btn btn-danger";
+          delBtn.textContent = "🗑";
+          delBtn.onclick = async () => {
+            try {
+              await api("/api/tma/tg_files/delete", {
+                method: "POST",
+                body: JSON.stringify({ id: it.id }),
+              });
+              showToast(t("vps_deleted"));
+              loadTgFiles();
+            } catch (e) {
+              showToast(e.message);
+            }
+          };
+          right.appendChild(delBtn);
+          row.appendChild(nameEl);
+          row.appendChild(right);
+          box.appendChild(row);
+        });
+      } catch (e) {
+        box.innerHTML = `<div class="dir-item">${e.message}</div>`;
+      }
     }
 
     let vpsFilesPath = "";
@@ -1489,7 +1585,8 @@
             linkBtn.textContent = "🔗";
             linkBtn.onclick = async (e) => {
               e.stopPropagation();
-              const fullUrl = `${data.serve_url}/vpsfolder/${rel.split("/").map(encodeURIComponent).join("/")}`;
+              const prefix = data.prefix ? `${data.prefix}/` : "";
+              const fullUrl = `${data.serve_url}/vpsfolder/${prefix}${rel.split("/").map(encodeURIComponent).join("/")}`;
               try {
                 await navigator.clipboard.writeText(fullUrl);
                 showToast(t("copied"));
@@ -1619,15 +1716,15 @@
         renderSchemaList("user-settings-list", USER_SCHEMA, sData.user_settings || {}, "uset");
         renderUserGuide();
         const botBtn = document.getElementById("sub-bot-btn");
-        const filesBtn = document.getElementById("sub-files-btn");
+        const clearAllBtn = document.getElementById("vps-clear-all-btn");
         if (sData.is_owner && sData.bot_settings) {
           botBtn.classList.remove("hidden");
-          filesBtn.classList.remove("hidden");
+          if (clearAllBtn) clearAllBtn.classList.remove("hidden");
           renderUsersOverview(sData.users_overview || []);
           renderSchemaList("bot-settings-list", BOT_SCHEMA, sData.bot_settings, "bset");
         } else {
           botBtn.classList.add("hidden");
-          filesBtn.classList.add("hidden");
+          if (clearAllBtn) clearAllBtn.classList.add("hidden");
         }
       } catch (e) {
         showToast(e.message);

@@ -8,7 +8,7 @@ from aiofiles import open as aiopen
 from cloudscraper import create_scraper
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from .. import LOGGER, user_data
+from .. import LOGGER, bot_cache, user_data
 from ..core.config_manager import Config
 from ..core.tg_client import TgClient
 from ..helper.ext_utils.bot_utils import new_task, update_user_ldata
@@ -31,13 +31,21 @@ from ..helper.telegram_helper.message_utils import (
 @new_task
 async def start(_, message):
     userid = message.from_user.id
+    if message.from_user:
+        bot_cache.setdefault("user_profiles", {})[userid] = {
+            "username": message.from_user.username or "",
+            "name": message.from_user.full_name or "",
+        }
     lang = Language()
     buttons = ButtonMaker()
-    buttons.url_button(
-        lang.START_BUTTON1, "https://www.github.com/SilentDemonSD/WZML-X"
-    )
-    buttons.url_button(lang.START_BUTTON2, "https://t.me/WZML_X")
-    reply_markup = buttons.build_menu(2)
+    base_url = (Config.BASE_URL or "").strip().rstrip("/")
+    if base_url.startswith("https://"):
+        buttons.web_app_button(
+            "🚀 Открыть Студию / Open Studio",
+            f"{base_url}/webapp",
+            style=ButtonStyle.PRIMARY,
+        )
+    reply_markup = buttons.build_menu(1)
 
     if len(message.command) > 1 and message.command[1] == "wzmlx":
         await delete_message(message)
@@ -142,6 +150,10 @@ async def request_auth_cb(_, query):
             "Запрос уже отправлен. Ожидайте ответа.", show_alert=True
         )
     _AUTH_REQ_TIMES[user.id] = now
+    bot_cache.setdefault("user_profiles", {})[user.id] = {
+        "username": user.username or "",
+        "name": user.full_name or "",
+    }
 
     uname = f"@{user.username}" if user.username else "без username"
     full_name = escape(user.full_name or "User")

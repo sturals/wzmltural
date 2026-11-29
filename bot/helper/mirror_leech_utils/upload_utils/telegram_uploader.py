@@ -31,6 +31,7 @@ from pyrogram.types import (
 from ....core.config_manager import Config
 from ....core.tg_client import TgClient
 from ...ext_utils.bot_utils import sync_to_async
+from ...ext_utils.db_handler import database
 from ...ext_utils.files_utils import get_base_name, is_archive
 from ...ext_utils.status_utils import get_readable_file_size, get_readable_time
 
@@ -437,6 +438,15 @@ class TelegramUploader:
                 cap_mono, up_path, file_, seq_idx, user_session=user_session
             )
             if sent and not self._is_corrupted:
+                try:
+                    fsize = ospath.getsize(up_path) if up_path and ospath.exists(up_path) else 0
+                    chat_id = sent.chat.id if getattr(sent, "chat", None) else self._listener.user_id
+                    mlink = getattr(sent, "link", "") or ""
+                    await database.add_leech_history(
+                        self._listener.user_id, chat_id, sent.id, file_, fsize, mlink
+                    )
+                except Exception as he:
+                    LOGGER.warning(f"Leech history save error: {he}")
                 if self._listener.is_super_chat or self._listener.up_dest:
                     if not self._is_private:
                         entry = self._upload_seq[seq_idx]

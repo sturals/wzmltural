@@ -504,6 +504,25 @@ class TaskConfig:
             elif self.up_dest == "mega:":
                 pass
             elif is_rclone_path(self.up_dest):
+                if (
+                    self.user_id != Config.OWNER_ID
+                    and not self.user_dict.get("USER_TOKENS", False)
+                    and self.up_dest.startswith("vpsfolder:")
+                ):
+                    from .ext_utils.bot_utils import get_user_vps_folder
+                    from .ext_utils.db_handler import database
+
+                    had_tok = bool(self.user_dict.get("VPS_FOLDER_TOKEN"))
+                    ufolder = get_user_vps_folder(self.user_id)
+                    if not had_tok:
+                        await database.update_user_data(self.user_id)
+                    rest = self.up_dest.split(":", 1)[1].strip("/")
+                    if not rest.startswith(ufolder):
+                        self.up_dest = (
+                            f"vpsfolder:{ufolder}/{rest}"
+                            if rest
+                            else f"vpsfolder:{ufolder}"
+                        )
                 if not self.up_dest.startswith("mrcc:") and self.user_dict.get(
                     "USER_TOKENS", False
                 ):
