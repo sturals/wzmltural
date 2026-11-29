@@ -105,6 +105,8 @@ def _build_ytdl_format(
     elif use_avc:
         qual = (
             f"bv*[height<={height}][vcodec^=avc1][ext=mp4]+ba[ext=m4a]"
+            f"/bv*[vcodec^=avc1][ext=mp4]+ba[ext=m4a]"
+            f"/bv*[vcodec^=avc1]+ba"
             f"/bv*[height<={height}][ext=mp4]+ba[ext=m4a]"
             f"/bv*[height<={height}]+ba/b[height<={height}]/bv*+ba/b"
         )

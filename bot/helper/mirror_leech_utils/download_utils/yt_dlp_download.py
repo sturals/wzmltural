@@ -1,8 +1,10 @@
+from json import loads as json_loads
 from logging import getLogger
-from os import path as ospath, listdir
+from os import path as ospath, listdir, remove as os_remove, replace as os_replace
 from re import search as re_search
 from contextlib import suppress
 from secrets import token_hex
+from subprocess import run as sp_run
 from yt_dlp import YoutubeDL, DownloadError
 
 from .... import task_dict_lock, task_dict
@@ -242,8 +244,89 @@ class YoutubeDLHelper:
                 return
             if self._listener.is_cancelled:
                 return
+            if (
+                self._listener.is_leech
+                and not self.is_playlist
+                and self._listener.user_dict.get("IOS_H264", False)
+            ):
+                self._ensure_ios_compatible_mp4(path)
             async_to_sync(self._listener.on_download_complete)
         return
+
+    def _ensure_ios_compatible_mp4(self, path):
+        if not ospath.isdir(path):
+            return
+        video_exts = (".mp4", ".mkv", ".webm", ".mov", ".m4v")
+        target_file = None
+        for fname in listdir(path):
+            if fname.lower().endswith(video_exts):
+                fpath = ospath.join(path, fname)
+                if ospath.isfile(fpath) and ospath.getsize(fpath) < 150 * 1024 * 1024:
+                    target_file = fpath
+                    break
+        if not target_file:
+            return
+        try:
+            probe = sp_run(
+                [
+                    "ffprobe",
+                    "-v",
+                    "error",
+                    "-print_format",
+                    "json",
+                    "-show_streams",
+                    target_file,
+                ],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            if probe.returncode != 0 or not probe.stdout:
+                return
+            streams = json_loads(probe.stdout).get("streams", [])
+            v_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
+            if not v_stream:
+                return
+            a_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
+            v_ok = (
+                v_stream.get("codec_name") == "h264"
+                and v_stream.get("pix_fmt") == "yuv420p"
+            )
+            a_ok = a_stream is None or a_stream.get("codec_name") == "aac"
+            if v_ok and a_ok and target_file.lower().endswith(".mp4"):
+                return
+
+            stem = ospath.splitext(target_file)[0]
+            out_file = f"{stem}_ios.mp4"
+            ff_bin = f"/bin/{BinConfig.FFMPEG_NAME}"
+            if not ospath.exists(ff_bin):
+                ff_bin = "ffmpeg"
+            cmd = [
+                ff_bin,
+                "-y",
+                "-i",
+                target_file,
+                "-c:v",
+                "libx264" if not v_ok else "copy",
+            ]
+            if not v_ok:
+                cmd.extend(["-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p"])
+            if a_stream is not None:
+                cmd.extend(["-c:a", "aac" if not a_ok else "copy"])
+                if not a_ok:
+                    cmd.extend(["-b:a", "128k"])
+            cmd.extend(["-movflags", "+faststart", out_file])
+            res = sp_run(cmd, capture_output=True, timeout=180)
+            if res.returncode == 0 and ospath.exists(out_file) and ospath.getsize(out_file) > 0:
+                os_remove(target_file)
+                final_file = f"{stem}.mp4"
+                os_replace(out_file, final_file)
+                self._listener.name = ospath.basename(final_file)
+                LOGGER.info(f"Normalized video for iOS Photos: {self._listener.name}")
+            elif ospath.exists(out_file):
+                os_remove(out_file)
+        except Exception as e:
+            LOGGER.warning(f"iOS mp4 normalize skipped: {e}")
 
     async def add_download(self, path, qual, playlist, options):
         if playlist:
