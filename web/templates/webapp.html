@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>WZML-X Studio</title>
+  <title>Turfile Panel</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -448,7 +448,7 @@
   <div id="toast" class="toast"></div>
 
   <div class="topbar">
-    <div class="brand">⚡ WZML-X Studio</div>
+    <div class="brand">⚡ Turfile Panel</div>
     <div style="display:flex;align-items:center;gap:6px;">
       <div class="lang-switch">
         <button id="lang-ru" class="lang-btn" onclick="setLang('ru')">🇷🇺 RU</button>
@@ -1082,12 +1082,11 @@
     function setLang(lang) {
       state.lang = lang;
       localStorage.setItem("wz_lang", lang);
-      api("/api/tma/user").then((u) => {
-      state.isOwner = Boolean(u && u.is_owner);
-      if (state.tab === "cmds") renderCommands();
-    }).catch(() => {});
-
-    applyI18n();
+      api("/api/tma/settings/user", {
+        method: "POST",
+        body: JSON.stringify({ values: { LANG: lang } }),
+      }).catch(() => {});
+      applyI18n();
       if (state.tab === "queue") loadQueue();
       if (state.tab === "cfg") loadUserConfig();
     }
@@ -1507,9 +1506,9 @@
           ? `Сейчас: <b>${u.active}</b> • 15 мин: <b>${u.recent_15m}</b> • Всего: <b>${u.total}</b>`
           : `Active: <b>${u.active}</b> • 15m: <b>${u.recent_15m}</b> • Total: <b>${u.total}</b>`;
         const unameHtml = u.username ? ` <span class="set-key">@${u.username}</span>` : "";
-        const linkAttrs = u.profile_url.startsWith("https://")
+        const linkAttrs = u.username
           ? `href="#" onclick="openUserProfile('${u.profile_url}');return false;"`
-          : `href="${u.profile_url}"`;
+          : `href="#" onclick="sendUserMention(${u.uid});return false;"`;
         html += `
           <div class="set-row">
             <div class="set-head">
@@ -1537,6 +1536,18 @@
           body: JSON.stringify({ target_uid: targetUid, maxtask: val }),
         });
         showToast(t("settings_saved"));
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function sendUserMention(targetUid) {
+      try {
+        await api("/api/tma/user_mention", {
+          method: "POST",
+          body: JSON.stringify({ target_uid: targetUid }),
+        });
+        showToast(state.lang === "ru" ? "✅ Ссылка на профиль отправлена в чат!" : "✅ Profile link sent to chat!");
       } catch (e) {
         showToast(e.message);
       }
@@ -2308,6 +2319,18 @@
 
     api("/api/tma/user").then((u) => {
       state.isOwner = Boolean(u && u.is_owner);
+      if (u && (u.lang === "ru" || u.lang === "en")) {
+        if (u.lang !== state.lang) {
+          state.lang = u.lang;
+          localStorage.setItem("wz_lang", u.lang);
+          applyI18n();
+        }
+      } else {
+        api("/api/tma/settings/user", {
+          method: "POST",
+          body: JSON.stringify({ values: { LANG: state.lang } }),
+        }).catch(() => {});
+      }
       if (state.tab === "cmds") renderCommands();
     }).catch(() => {});
 

@@ -24,7 +24,7 @@ async def sync_menu_button(url: str | None = None, chat_id: int | None = None):
         if TgClient.bot is None:
             return
         menu_btn = MenuButtonWebApp(
-            text="Студия",
+            text="Панель",
             web_app=WebAppInfo(url=f"{target}/webapp"),
         )
         if chat_id:

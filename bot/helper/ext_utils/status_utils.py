@@ -13,6 +13,7 @@ from ... import (
     status_dict,
     task_dict,
     task_dict_lock,
+    user_data,
 )
 from ...core.config_manager import Config
 from ..telegram_helper.button_build import ButtonMaker
@@ -209,11 +210,46 @@ def get_progress_bar_string(pct):
     return f"[{p_str}]"
 
 
+_RU_STATUSES = {
+    "Upload": "Выгрузка",
+    "Download": "Скачивание",
+    "Clone": "Клонирование",
+    "QueueDl": "В очереди (скач.)",
+    "QueueUp": "В очереди (выгр.)",
+    "Pause": "Пауза",
+    "Archive": "Архивация",
+    "Extract": "Распаковка",
+    "Split": "Разделение",
+    "CheckUp": "Проверка",
+    "Seed": "Раздача",
+    "SamVid": "Сэмпл видео",
+    "ConvertMedia": "Конвертация",
+    "FFmpeg": "FFmpeg",
+    "YT-Upload": "Выгрузка на YouTube",
+    "Mirror": "Зеркалирование",
+}
+
+
+def _get_user_lang(uid=None):
+    if uid and uid in user_data:
+        lang = user_data[uid].get("LANG")
+        if lang in ("ru", "en"):
+            return lang
+    owner_lang = user_data.get(Config.OWNER_ID, {}).get("LANG")
+    if owner_lang in ("ru", "en"):
+        return owner_lang
+    return "ru"
+
+
 async def get_readable_message(sid, is_user, page_no=1, status="All", page_step=1):
     msg = ""
     button = None
 
     tasks = await get_specific_tasks(status, sid if is_user else None)
+    primary_uid = (
+        sid if is_user else (tasks[0].listener.user_id if tasks else Config.OWNER_ID)
+    )
+    is_ru = _get_user_lang(primary_uid) == "ru"
 
     STATUS_LIMIT = Config.STATUS_LIMIT
     tasks_no = len(tasks)
@@ -229,21 +265,26 @@ async def get_readable_message(sid, is_user, page_no=1, status="All", page_step=
     for index, task in enumerate(
         tasks[start_position : STATUS_LIMIT + start_position], start=1
     ):
+        task_ru = _get_user_lang(task.listener.user_id) == "ru"
         if status != "All":
             tstatus = status
         elif iscoroutinefunction(task.status):
             tstatus = await task.status()
         else:
             tstatus = task.status()
+        tstatus_disp = _RU_STATUSES.get(tstatus, tstatus) if task_ru else tstatus
         msg += f"<b>{index + start_position}.</b> "
         msg += f"<b><i>{escape(f'{task.name()}')}</i></b>"
         if task.listener.subname:
-            msg += f"\n┖ <b>Sub Name</b> → <i>{task.listener.subname}</i>"
+            sub_lbl = "Подзадача" if task_ru else "Sub Name"
+            msg += f"\n┖ <b>{sub_lbl}</b> → <i>{task.listener.subname}</i>"
         elapsed = time() - task.listener.message.date.timestamp()
 
-        msg += f"\n\n<b>Task By {task.listener.message.from_user.mention(style='html')} </b> ( #ID{task.listener.message.from_user.id} )"
+        by_lbl = "Задача от" if task_ru else "Task By"
+        msg += f"\n\n<b>{by_lbl} {task.listener.message.from_user.mention(style='html')} </b> ( #ID{task.listener.message.from_user.id} )"
         if task.listener.is_super_chat:
-            msg += f" <i>[<a href='{task.listener.message.link}'>Link</a>]</i>"
+            link_lbl = "Ссылка" if task_ru else "Link"
+            msg += f" <i>[<a href='{task.listener.message.link}'>{link_lbl}</a>]</i>"
 
         if (
             tstatus not in [MirrorStatus.STATUS_SEED, MirrorStatus.STATUS_QUEUEUP]
@@ -258,31 +299,55 @@ async def get_readable_message(sid, is_user, page_no=1, status="All", page_step=
             else:
                 subsize = ""
                 count = ""
-            msg += f"\n┠ <b>Processed</b> → <i>{task.processed_bytes()}{subsize} of {task.size()}</i>"
-            if count:
-                msg += f"\n┠ <b>Count:</b> → <b>{count}</b>"
-            msg += f"\n┠ <b>Status</b> → <b>{tstatus}</b>"
-            msg += f"\n┠ <b>Speed</b> → <i>{task.speed()}</i>"
-            msg += f"\n┠ <b>Time</b> → <i>{task.eta()} of {get_readable_time(elapsed + get_raw_time(task.eta()))} ( {get_readable_time(elapsed)} )</i>"
+            if task_ru:
+                msg += f"\n┠ <b>Обработано</b> → <i>{task.processed_bytes()}{subsize} из {task.size()}</i>"
+                if count:
+                    msg += f"\n┠ <b>Файлов</b> → <b>{count}</b>"
+                msg += f"\n┠ <b>Статус</b> → <b>{tstatus_disp}</b>"
+                msg += f"\n┠ <b>Скорость</b> → <i>{task.speed()}</i>"
+                msg += f"\n┠ <b>Осталось</b> → <i>{task.eta()} из {get_readable_time(elapsed + get_raw_time(task.eta()))} ( {get_readable_time(elapsed)} )</i>"
+            else:
+                msg += f"\n┠ <b>Processed</b> → <i>{task.processed_bytes()}{subsize} of {task.size()}</i>"
+                if count:
+                    msg += f"\n┠ <b>Count:</b> → <b>{count}</b>"
+                msg += f"\n┠ <b>Status</b> → <b>{tstatus_disp}</b>"
+                msg += f"\n┠ <b>Speed</b> → <i>{task.speed()}</i>"
+                msg += f"\n┠ <b>Time</b> → <i>{task.eta()} of {get_readable_time(elapsed + get_raw_time(task.eta()))} ( {get_readable_time(elapsed)} )</i>"
             if tstatus == MirrorStatus.STATUS_DOWNLOAD and (
                 task.listener.is_torrent or task.listener.is_qbit
             ):
                 try:
-                    msg += f"\n┠ <b>Seeders</b> → {task.seeders_num()} | <b>Leechers</b> → {task.leechers_num()}"
+                    if task_ru:
+                        msg += f"\n┠ <b>Сиды</b> → {task.seeders_num()} | <b>Личи</b> → {task.leechers_num()}"
+                    else:
+                        msg += f"\n┠ <b>Seeders</b> → {task.seeders_num()} | <b>Leechers</b> → {task.leechers_num()}"
                 except Exception:
                     pass
             # TODO: Add Connected Peers
         elif tstatus == MirrorStatus.STATUS_SEED:
-            msg += f"\n┠ <b>Size</b> → <i>{task.size()}</i> | <b>Uploaded</b>  → <i>{task.uploaded_bytes()}</i>"
-            msg += f"\n┠ <b>Status</b> → <b>{tstatus}</b>"
-            msg += f"\n┠ <b>Speed</b> → <i>{task.seed_speed()}</i>"
-            msg += f"\n┠ <b>Ratio</b> → <i>{task.ratio()}</i>"
-            msg += f"\n┠ <b>Time</b> → <i>{task.seeding_time()}</i> | <b>Elapsed</b> → <i>{get_readable_time(elapsed)}</i>"
+            if task_ru:
+                msg += f"\n┠ <b>Размер</b> → <i>{task.size()}</i> | <b>Выгружено</b> → <i>{task.uploaded_bytes()}</i>"
+                msg += f"\n┠ <b>Статус</b> → <b>{tstatus_disp}</b>"
+                msg += f"\n┠ <b>Скорость</b> → <i>{task.seed_speed()}</i>"
+                msg += f"\n┠ <b>Рейтинг</b> → <i>{task.ratio()}</i>"
+                msg += f"\n┠ <b>Раздача</b> → <i>{task.seeding_time()}</i> | <b>Прошло</b> → <i>{get_readable_time(elapsed)}</i>"
+            else:
+                msg += f"\n┠ <b>Size</b> → <i>{task.size()}</i> | <b>Uploaded</b>  → <i>{task.uploaded_bytes()}</i>"
+                msg += f"\n┠ <b>Status</b> → <b>{tstatus_disp}</b>"
+                msg += f"\n┠ <b>Speed</b> → <i>{task.seed_speed()}</i>"
+                msg += f"\n┠ <b>Ratio</b> → <i>{task.ratio()}</i>"
+                msg += f"\n┠ <b>Time</b> → <i>{task.seeding_time()}</i> | <b>Elapsed</b> → <i>{get_readable_time(elapsed)}</i>"
         else:
-            msg += f"\n┠ <b>Size</b> → <i>{task.size()}</i>"
-        msg += f"\n┠ <b>Engine</b> → <i>{task.engine}</i>"
-        msg += f"\n┠ <b>In Mode</b> → <i>{task.listener.mode[0]}</i>"
-        msg += f"\n┠ <b>Out Mode</b> → <i>{task.listener.mode[1]}</i>"
+            sz_lbl = "Размер" if task_ru else "Size"
+            msg += f"\n┠ <b>{sz_lbl}</b> → <i>{task.size()}</i>"
+        if task_ru:
+            msg += f"\n┠ <b>Движок</b> → <i>{task.engine}</i>"
+            msg += f"\n┠ <b>Источник</b> → <i>{task.listener.mode[0]}</i>"
+            msg += f"\n┠ <b>Куда</b> → <i>{task.listener.mode[1]}</i>"
+        else:
+            msg += f"\n┠ <b>Engine</b> → <i>{task.engine}</i>"
+            msg += f"\n┠ <b>In Mode</b> → <i>{task.listener.mode[0]}</i>"
+            msg += f"\n┠ <b>Out Mode</b> → <i>{task.listener.mode[1]}</i>"
         from ..telegram_helper.bot_commands import BotCommands
 
         if tstatus in [
@@ -295,27 +360,36 @@ async def get_readable_message(sid, is_user, page_no=1, status="All", page_step=
                 or task.listener.is_qbit
                 or task.listener.is_nzb
             ):
-                msg += f"\n┠ <b>Select</b> → /{BotCommands.SelectCommand[1]}_{task.gid()[:8]}"
+                sel_lbl = "Выбор файлов" if task_ru else "Select"
+                msg += f"\n┠ <b>{sel_lbl}</b> → /{BotCommands.SelectCommand[1]}_{task.gid()[:8]}"
 
-        msg += f"\n<b>┖ Stop</b> → <i>/{BotCommands.CancelTaskCommand[1]}_{task.gid()[:8]}</i>\n\n"
+        stop_lbl = "Остановить" if task_ru else "Stop"
+        msg += f"\n<b>┖ {stop_lbl}</b> → <i>/{BotCommands.CancelTaskCommand[1]}_{task.gid()[:8]}</i>\n\n"
 
     if len(msg) == 0:
         if status == "All":
             return None, None
         else:
-            msg = f"No Active {status} Tasks!\n\n"
+            if is_ru:
+                st_disp = _RU_STATUSES.get(status, status)
+                msg = f"Нет активных задач ({st_disp})!\n\n"
+            else:
+                msg = f"No Active {status} Tasks!\n\n"
 
-    msg += "⌬ <b><u>Bot Stats</u></b>"
+    msg += "⌬ <b><u>Статистика бота</u></b>" if is_ru else "⌬ <b><u>Bot Stats</u></b>"
     buttons = ButtonMaker()
     if not is_user:
         buttons.data_button(
-            "📜 TStats",
+            "📜 Статистика" if is_ru else "📜 TStats",
             f"status {sid} ov",
             position="header",
             style=ButtonStyle.PRIMARY,
         )
     if len(tasks) > STATUS_LIMIT:
-        msg += f"<b>Page:</b> {page_no}/{pages} | <b>Tasks:</b> {tasks_no} | <b>Step:</b> {page_step}\n"
+        if is_ru:
+            msg += f" <b>Стр.:</b> {page_no}/{pages} | <b>Задачи:</b> {tasks_no} | <b>Шаг:</b> {page_step}\n"
+        else:
+            msg += f"<b>Page:</b> {page_no}/{pages} | <b>Tasks:</b> {tasks_no} | <b>Step:</b> {page_step}\n"
         buttons.data_button("<<", f"status {sid} pre", position="header")
         buttons.data_button(">>", f"status {sid} nex", position="header")
         if tasks_no > 30:
@@ -326,9 +400,16 @@ async def get_readable_message(sid, is_user, page_no=1, status="All", page_step=
             if status_value != status:
                 buttons.data_button(label, f"status {sid} st {status_value}")
     buttons.data_button(
-        "♻️ Refresh", f"status {sid} ref", position="header", style=ButtonStyle.PRIMARY
+        "♻️ Обновить" if is_ru else "♻️ Refresh",
+        f"status {sid} ref",
+        position="header",
+        style=ButtonStyle.PRIMARY,
     )
     button = buttons.build_menu(8)
-    msg += f"\n┟ <b>CPU</b> → {cpu_percent()}% | <b>F</b> → {get_readable_file_size(disk_usage(DOWNLOAD_DIR).free)} [{round(100 - disk_usage(DOWNLOAD_DIR).percent, 1)}%]"
-    msg += f"\n┖ <b>RAM</b> → {virtual_memory().percent}% | <b>UP</b> → {get_readable_time(time() - bot_start_time)}"
+    if is_ru:
+        msg += f"\n┟ <b>ЦП</b> → {cpu_percent()}% | <b>Свободно</b> → {get_readable_file_size(disk_usage(DOWNLOAD_DIR).free)} [{round(100 - disk_usage(DOWNLOAD_DIR).percent, 1)}%]"
+        msg += f"\n┖ <b>ОЗУ</b> → {virtual_memory().percent}% | <b>Аптайм</b> → {get_readable_time(time() - bot_start_time)}"
+    else:
+        msg += f"\n┟ <b>CPU</b> → {cpu_percent()}% | <b>F</b> → {get_readable_file_size(disk_usage(DOWNLOAD_DIR).free)} [{round(100 - disk_usage(DOWNLOAD_DIR).percent, 1)}%]"
+        msg += f"\n┖ <b>RAM</b> → {virtual_memory().percent}% | <b>UP</b> → {get_readable_time(time() - bot_start_time)}"
     return msg, button

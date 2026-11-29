@@ -22,6 +22,7 @@ from ... import (
     queue_dict_lock,
     same_directory_lock,
     DOWNLOAD_DIR,
+    user_data,
 )
 from ...modules.metadata import apply_metadata_title
 from ..common import TaskConfig
@@ -447,75 +448,134 @@ class TaskListener(TaskConfig):
             and Config.DATABASE_URL
         ):
             await database.rm_complete_task(self.message.link)
-        msg = (
-            f"<b><i>{escape(self.name)}</i></b>\n│"
-            f"\n┟ <b>Task Size</b> → {get_readable_file_size(self.size)}"
-            f"\n┠ <b>Time Taken</b> → {get_readable_time(time() - self.message.date.timestamp())}"
-            f"\n┠ <b>In Mode</b> → {self.mode[0]}"
-            f"\n┠ <b>Out Mode</b> → {self.mode[1]}"
-        )
+        is_ru = (
+            self.user_dict.get("LANG")
+            or user_data.get(self.user_id, {}).get("LANG")
+            or user_data.get(Config.OWNER_ID, {}).get("LANG")
+            or "ru"
+        ) == "ru"
+        if is_ru:
+            msg = (
+                f"<b><i>{escape(self.name)}</i></b>\n│"
+                f"\n┟ <b>Размер</b> → {get_readable_file_size(self.size)}"
+                f"\n┠ <b>Время</b> → {get_readable_time(time() - self.message.date.timestamp())}"
+                f"\n┠ <b>Источник</b> → {self.mode[0]}"
+                f"\n┠ <b>Куда</b> → {self.mode[1]}"
+            )
+        else:
+            msg = (
+                f"<b><i>{escape(self.name)}</i></b>\n│"
+                f"\n┟ <b>Task Size</b> → {get_readable_file_size(self.size)}"
+                f"\n┠ <b>Time Taken</b> → {get_readable_time(time() - self.message.date.timestamp())}"
+                f"\n┠ <b>In Mode</b> → {self.mode[0]}"
+                f"\n┠ <b>Out Mode</b> → {self.mode[1]}"
+            )
         LOGGER.info(f"Task Done: {self.name}")
         if self.is_tg_clone:
             stats = self.clone_stats
             buttons = ButtonMaker()
-            msg += f"\n┃\n┟ <b>Copied</b> → {stats['copied']} of {stats['asked']}"
-            msg += f"\n┠ <b>Destinations</b> → {stats['dests']}"
-            if stats["dropped"]:
-                msg += f"\n┠ <b>Filtered Out</b> → {stats['dropped']}"
-            if stats["failed"]:
-                msg += f"\n┠ <b>Failed</b> → {stats['failed']}"
-            if stats["dead"]:
-                msg += f"\n┠ <b>Skipped Chats</b> → {len(stats['dead'])}"
-            if stats["restricted"]:
-                msg += f"\n┠ <b>Restricted</b> → {len(stats['restricted'])}"
-            msg += f"\n┖ <b>Task By</b> → {self.tag}"
-            msg += "\n\n〶 <b><u>Action Performed :</u></b>"
-            if stats["copied"]:
-                msg += (
-                    f"\n⋗ <i>Messages relayed to {stats['dests']} "
-                    f"{'chats' if stats['dests'] != 1 else 'chat'}</i>"
-                )
+            if is_ru:
+                msg += f"\n┃\n┟ <b>Скопировано</b> → {stats['copied']} из {stats['asked']}"
+                msg += f"\n┠ <b>Получатели</b> → {stats['dests']}"
+                if stats["dropped"]:
+                    msg += f"\n┠ <b>Отфильтровано</b> → {stats['dropped']}"
+                if stats["failed"]:
+                    msg += f"\n┠ <b>Ошибки</b> → {stats['failed']}"
+                if stats["dead"]:
+                    msg += f"\n┠ <b>Пропущено чатов</b> → {len(stats['dead'])}"
+                if stats["restricted"]:
+                    msg += f"\n┠ <b>Ограничено</b> → {len(stats['restricted'])}"
+                msg += f"\n┖ <b>Задача от</b> → {self.tag}"
+                msg += "\n\n〶 <b><u>Выполнено:</u></b>"
+                if stats["copied"]:
+                    msg += f"\n⋗ <i>Сообщений переслано в чатов: {stats['dests']}</i>"
+                else:
+                    msg += "\n⋗ <i>Ничего не удалось скопировать: исходный чат запрещает пересылку</i>"
+                if stats["restricted"]:
+                    runs, total = restricted_runs(stats["restricted"])
+                    msg += (
+                        f"\n\n⚠️ <i>{len(stats['restricted'])} сообщ. защищены от "
+                        "пересылки и были пропущены. Заберите их командой:</i>"
+                    )
+                    base = stats["link"].rsplit("/", 1)[0]
+                    for lo, hi in runs:
+                        span = f"{lo}" if lo == hi else f"{lo}-{hi}"
+                        msg += f"\n<code>/leech {base}/{span}</code>"
+                    if total > len(runs):
+                        msg += f"\n<i>и ещё {total - len(runs)} диапаз.</i>"
+                if link:
+                    buttons.url_button("🔗 Открыть копию", link, style=ButtonStyle.PRIMARY)
             else:
-                msg += (
-                    "\n⋗ <i>Nothing could be copied, the source chat "
-                    "restricts forwarding</i>"
-                )
-            if stats["restricted"]:
-                runs, total = restricted_runs(stats["restricted"])
-                msg += (
-                    f"\n\n⚠️ <i>{len(stats['restricted'])} messages have "
-                    "forwarding restricted and were skipped. Fetch them with:</i>"
-                )
-                base = stats["link"].rsplit("/", 1)[0]
-                for lo, hi in runs:
-                    span = f"{lo}" if lo == hi else f"{lo}-{hi}"
-                    msg += f"\n<code>/leech {base}/{span}</code>"
-                if total > len(runs):
-                    msg += f"\n<i>and {total - len(runs)} more ranges</i>"
-            if link:
-                buttons.url_button("🔗 View Copy", link, style=ButtonStyle.PRIMARY)
+                msg += f"\n┃\n┟ <b>Copied</b> → {stats['copied']} of {stats['asked']}"
+                msg += f"\n┠ <b>Destinations</b> → {stats['dests']}"
+                if stats["dropped"]:
+                    msg += f"\n┠ <b>Filtered Out</b> → {stats['dropped']}"
+                if stats["failed"]:
+                    msg += f"\n┠ <b>Failed</b> → {stats['failed']}"
+                if stats["dead"]:
+                    msg += f"\n┠ <b>Skipped Chats</b> → {len(stats['dead'])}"
+                if stats["restricted"]:
+                    msg += f"\n┠ <b>Restricted</b> → {len(stats['restricted'])}"
+                msg += f"\n┖ <b>Task By</b> → {self.tag}"
+                msg += "\n\n〶 <b><u>Action Performed :</u></b>"
+                if stats["copied"]:
+                    msg += (
+                        f"\n⋗ <i>Messages relayed to {stats['dests']} "
+                        f"{'chats' if stats['dests'] != 1 else 'chat'}</i>"
+                    )
+                else:
+                    msg += (
+                        "\n⋗ <i>Nothing could be copied, the source chat "
+                        "restricts forwarding</i>"
+                    )
+                if stats["restricted"]:
+                    runs, total = restricted_runs(stats["restricted"])
+                    msg += (
+                        f"\n\n⚠️ <i>{len(stats['restricted'])} messages have "
+                        "forwarding restricted and were skipped. Fetch them with:</i>"
+                    )
+                    base = stats["link"].rsplit("/", 1)[0]
+                    for lo, hi in runs:
+                        span = f"{lo}" if lo == hi else f"{lo}-{hi}"
+                        msg += f"\n<code>/leech {base}/{span}</code>"
+                    if total > len(runs):
+                        msg += f"\n<i>and {total - len(runs)} more ranges</i>"
+                if link:
+                    buttons.url_button("🔗 View Copy", link, style=ButtonStyle.PRIMARY)
             await send_message(self.message, msg, buttons.build_menu(1))
             if self.pm_msg:
                 await delete_message(self.pm_msg)
         elif self.is_yt:
             buttons = ButtonMaker()
             if mime_type == "Folder/Playlist":
-                msg += "\n┠ <b>Type</b> → Playlist"
-                msg += f"\n┖ <b>Total Videos</b> → {files}"
+                msg += f"\n┠ <b>{'Тип' if is_ru else 'Type'}</b> → {'Плейлист' if is_ru else 'Playlist'}"
+                msg += f"\n┖ <b>{'Всего видео' if is_ru else 'Total Videos'}</b> → {files}"
                 if link:
                     buttons.url_button(
-                        "🔗 View Playlist", link, style=ButtonStyle.PRIMARY
+                        "🔗 Открыть плейлист" if is_ru else "🔗 View Playlist",
+                        link,
+                        style=ButtonStyle.PRIMARY,
                     )
-                user_message = f"{self.tag}\nYour playlist ({files} videos) has been uploaded to YouTube successfully!"
-            else:
-                msg += "\n┖ <b>Type</b> → Video"
-                if link:
-                    buttons.url_button("🔗 View Video", link, style=ButtonStyle.PRIMARY)
                 user_message = (
-                    f"{self.tag}\nYour video has been uploaded to YouTube successfully!"
+                    f"{self.tag}\nВаш плейлист ({files} видео) успешно загружен на YouTube!"
+                    if is_ru
+                    else f"{self.tag}\nYour playlist ({files} videos) has been uploaded to YouTube successfully!"
+                )
+            else:
+                msg += f"\n┖ <b>{'Тип' if is_ru else 'Type'}</b> → {'Видео' if is_ru else 'Video'}"
+                if link:
+                    buttons.url_button(
+                        "🔗 Открыть видео" if is_ru else "🔗 View Video",
+                        link,
+                        style=ButtonStyle.PRIMARY,
+                    )
+                user_message = (
+                    f"{self.tag}\nВаше видео успешно загружено на YouTube!"
+                    if is_ru
+                    else f"{self.tag}\nYour video has been uploaded to YouTube successfully!"
                 )
 
-            msg += f"\n\n<b>Task By: </b>{self.tag}"
+            msg += f"\n\n<b>{'Задача от:' if is_ru else 'Task By:'} </b>{self.tag}"
 
             button = buttons.build_menu(1) if link else None
 
@@ -525,15 +585,19 @@ class TaskListener(TaskConfig):
             await send_message(self.message, user_message, button)
 
         elif self.is_leech:
-            msg += f"\n┠ <b>Total Files: </b>{folders}"
+            msg += f"\n┠ <b>{'Всего файлов:' if is_ru else 'Total Files:'} </b>{folders}"
             if mime_type != 0:
-                msg += f"\n┠ <b>Corrupted Files</b> → {mime_type}"
-            msg += f"\n┖ <b>Task By</b> → {self.tag}\n\n"
+                msg += f"\n┠ <b>{'Повреждённых файлов' if is_ru else 'Corrupted Files'}</b> → {mime_type}"
+            msg += f"\n┖ <b>{'Задача от' if is_ru else 'Task By'}</b> → {self.tag}\n\n"
 
             if self.bot_pm:
                 pmsg = msg
-                pmsg += "〶 <b><u>Action Performed :</u></b>\n"
-                pmsg += "⋗ <i>File(s) have been sent to User PM</i>\n\n"
+                pmsg += f"〶 <b><u>{'Выполнено:' if is_ru else 'Action Performed :'}</u></b>\n"
+                pmsg += (
+                    "⋗ <i>Файл(ы) отправлены в личные сообщения</i>\n\n"
+                    if is_ru
+                    else "⋗ <i>File(s) have been sent to User PM</i>\n\n"
+                )
                 if self.is_super_chat:
                     await send_message(self.message, pmsg)
 
@@ -541,7 +605,7 @@ class TaskListener(TaskConfig):
                 await send_message(self.message, msg)
             else:
                 log_chat = self.user_id if self.bot_pm else self.message
-                msg += "〶 <b><u>Files List :</u></b>\n"
+                msg += f"〶 <b><u>{'Список файлов:' if is_ru else 'Files List :'}</u></b>\n"
                 fmsg = ""
                 for index, (link, name) in enumerate(files.items(), start=1):
                     fmsg += f"{index}. <a href='{link}'>{name}</a>"
@@ -554,12 +618,18 @@ class TaskListener(TaskConfig):
                             if chat_id.isdigit():
                                 chat_id = f"-100{chat_id}"
                             flink = f"https://t.me/{TgClient.BNAME}?start={encode_slink('file' + chat_id + '&&' + msg_id)}"
-                            fmsg += f"\n┠ <b>Get Media</b> → <a href='{flink}'>Store Link</a> | <a href='https://t.me/share/url?url={flink}'>Share Link</a>"
+                            if is_ru:
+                                fmsg += f"\n┠ <b>Медиа</b> → <a href='{flink}'>Открыть</a> | <a href='https://t.me/share/url?url={flink}'>Поделиться</a>"
+                            else:
+                                fmsg += f"\n┠ <b>Get Media</b> → <a href='{flink}'>Store Link</a> | <a href='https://t.me/share/url?url={flink}'>Share Link</a>"
                             from ...modules.stream import gen_stream_link
 
                             slinks = await gen_stream_link(chat_id, msg_id)
                             if slinks:
-                                fmsg += f"\n┖ <b>Direct</b> → <a href='{slinks[0]}'>Stream</a> | <a href='{slinks[1]}'>Download</a>"
+                                if is_ru:
+                                    fmsg += f"\n┖ <b>Прямая</b> → <a href='{slinks[0]}'>Стрим</a> | <a href='{slinks[1]}'>Скачать</a>"
+                                else:
+                                    fmsg += f"\n┖ <b>Direct</b> → <a href='{slinks[0]}'>Stream</a> | <a href='{slinks[1]}'>Download</a>"
                     fmsg += "\n"
                     if len(fmsg.encode() + msg.encode()) > 4000:
                         await send_message(log_chat, msg + fmsg)
@@ -568,10 +638,10 @@ class TaskListener(TaskConfig):
                 if fmsg != "":
                     await send_message(log_chat, msg + fmsg)
         else:
-            msg += f"\n│\n┟ <b>Type</b> → {mime_type}"
+            msg += f"\n│\n┟ <b>{'Тип' if is_ru else 'Type'}</b> → {mime_type}"
             if mime_type == "Folder":
-                msg += f"\n┠ <b>SubFolders</b> → {folders}"
-                msg += f"\n┠ <b>Files</b> → {files}"
+                msg += f"\n┠ <b>{'Подпапки' if is_ru else 'SubFolders'}</b> → {folders}"
+                msg += f"\n┠ <b>{'Файлы' if is_ru else 'Files'}</b> → {files}"
 
             multi_link_msg = ""
             multi_links = []
@@ -579,11 +649,14 @@ class TaskListener(TaskConfig):
                 for service, result in link.items():
                     if "error" in result:
                         multi_link_msg += (
-                            f"{service.capitalize()}: Error - {result['error']}\n"
+                            f"{service.capitalize()}: {'Ошибка' if is_ru else 'Error'} - {result['error']}\n"
                         )
                     elif result.get("link"):
                         multi_links.append(
-                            (f"{service.capitalize()} Link", result["link"])
+                            (
+                                f"{service.capitalize()} {'ссылка' if is_ru else 'Link'}",
+                                result["link"],
+                            )
                         )
                 multi_link_msg = multi_link_msg.strip()
                 link = None
@@ -598,15 +671,15 @@ class TaskListener(TaskConfig):
                 buttons = ButtonMaker()
                 if link and Config.SHOW_CLOUD_LINK:
                     if "mega.nz" in link:
-                        btn_label = "🔗 Mega Link"
+                        btn_label = "🔗 Ссылка Mega" if is_ru else "🔗 Mega Link"
                     else:
-                        btn_label = "☁️ Cloud Link"
+                        btn_label = "☁️ Облачная ссылка" if is_ru else "☁️ Cloud Link"
                     buttons.url_button(btn_label, link, style=ButtonStyle.PRIMARY)
                 elif multi_links:
                     for name, url in multi_links:
                         buttons.url_button(name, url)
                 else:
-                    msg += f"\n\nPath: <code>{rclone_path}</code>"
+                    msg += f"\n\n{'Путь' if is_ru else 'Path'}: <code>{rclone_path}</code>"
                 if rclone_path and Config.RCLONE_SERVE_URL and not self.private_link:
                     remote, rpath = rclone_path.split(":", 1)
                     url_path = rutils.quote(f"{rpath}")
@@ -614,7 +687,9 @@ class TaskListener(TaskConfig):
                     if mime_type == "Folder":
                         share_url += "/"
                     buttons.url_button(
-                        "🔗 Rclone Link", share_url, style=ButtonStyle.PRIMARY
+                        "🔗 Ссылка Rclone" if is_ru else "🔗 Rclone Link",
+                        share_url,
+                        style=ButtonStyle.PRIMARY,
                     )
                 if not rclone_path and dir_id:
                     INDEX_URL = self.user_dict.get("INDEX_URL", "") or ""
@@ -626,23 +701,33 @@ class TaskListener(TaskConfig):
                         if mime_type == "Folder":
                             share_url += "/"
                         buttons.url_button(
-                            "⚡ Index Link", share_url, style=ButtonStyle.PRIMARY
+                            "⚡ Index-ссылка" if is_ru else "⚡ Index Link",
+                            share_url,
+                            style=ButtonStyle.PRIMARY,
                         )
                         if mime_type.startswith(("image", "video", "audio")):
                             share_urls = f"{share_url}?a=view"
                             buttons.url_button(
-                                "🌐 View Link", share_urls, style=ButtonStyle.PRIMARY
+                                "🌐 Просмотр" if is_ru else "🌐 View Link",
+                                share_urls,
+                                style=ButtonStyle.PRIMARY,
                             )
                 button = buttons.build_menu(2)
             else:
                 if not multi_link_msg and rclone_path:
-                    msg += f"\n┃\n┠ Path: <code>{rclone_path}</code>"
+                    msg += f"\n┃\n┠ {'Путь' if is_ru else 'Path'}: <code>{rclone_path}</code>"
                 button = None
-            msg += f"\n┃\n┖ <b>Task By</b> → {self.tag}\n\n"
-            group_msg = (
-                msg + "〶 <b><u>Action Performed :</u></b>\n"
-                "⋗ <i>Cloud link(s) have been sent to User PM</i>\n\n"
-            )
+            msg += f"\n┃\n┖ <b>{'Задача от' if is_ru else 'Task By'}</b> → {self.tag}\n\n"
+            if is_ru:
+                group_msg = (
+                    msg + "〶 <b><u>Выполнено:</u></b>\n"
+                    "⋗ <i>Ссылка(и) отправлены в личные сообщения</i>\n\n"
+                )
+            else:
+                group_msg = (
+                    msg + "〶 <b><u>Action Performed :</u></b>\n"
+                    "⋗ <i>Cloud link(s) have been sent to User PM</i>\n\n"
+                )
 
             if multi_link_msg:
                 group_msg += multi_link_msg + "\n"
@@ -697,15 +782,40 @@ class TaskListener(TaskConfig):
 
             await delete_magnet(magnet_id)
             self._alldebrid_magnet_id = 0
-        msg = (
-            f"""〶 <b><i><u>Limit Breached:</u></i></b>
+        is_ru = (
+            self.user_dict.get("LANG")
+            or user_data.get(self.user_id, {}).get("LANG")
+            or user_data.get(Config.OWNER_ID, {}).get("LANG")
+            or "ru"
+        ) == "ru"
+        if is_ru:
+            msg = (
+                f"""〶 <b><i><u>Превышен лимит:</u></i></b>
+│
+┟ <b>Размер</b> → {get_readable_file_size(self.size)}
+┠ <b>Источник</b> → {self.mode[0]}
+┠ <b>Куда</b> → {self.mode[1]}
+{error}"""
+                if is_limit
+                else f"""<i><b>〶 Загрузка остановлена!</b></i>
+│
+┟ <b>Причина</b> → {escape(str(error))}
+┠ <b>Размер</b> → {get_readable_file_size(self.size)}
+┠ <b>Время</b> → {get_readable_time(time() - self.message.date.timestamp())}
+┠ <b>Источник</b> → {self.mode[0]}
+┠ <b>Куда</b> → {self.mode[1]}
+┖ <b>Задача от</b> → {self.tag}"""
+            )
+        else:
+            msg = (
+                f"""〶 <b><i><u>Limit Breached:</u></i></b>
 │
 ┟ <b>Task Size</b> → {get_readable_file_size(self.size)}
 ┠ <b>In Mode</b> → {self.mode[0]}
 ┠ <b>Out Mode</b> → {self.mode[1]}
 {error}"""
-            if is_limit
-            else f"""<i><b>〶 Download Stopped!</b></i>
+                if is_limit
+                else f"""<i><b>〶 Download Stopped!</b></i>
 │
 ┟ <b>Due To</b> → {escape(str(error))}
 ┠ <b>Task Size</b> → {get_readable_file_size(self.size)}
@@ -713,7 +823,7 @@ class TaskListener(TaskConfig):
 ┠ <b>In Mode</b> → {self.mode[0]}
 ┠ <b>Out Mode</b> → {self.mode[1]}
 ┖ <b>Task By</b> → {self.tag}"""
-        )
+            )
 
         await send_message(self.message, msg, button)
         await delete_links(self.message)

@@ -85,6 +85,7 @@ async def handle_user_state(request: web.Request):
     return web.json_response(
         {
             "is_owner": uid == Config.OWNER_ID,
+            "lang": u_dict.get("LANG") or "",
             "default_quality": get_user_preset(uid) or "1080p",
             "default_rclone_path": u_dict.get("RCLONE_PATH")
             or Config.RCLONE_PATH
@@ -283,6 +284,7 @@ _USER_STR_KEYS = frozenset(
         "LEECH_CAPTION",
         "LEECH_DUMP_CHAT",
         "SMART_DEFAULT_QUALITY",
+        "LANG",
     }
 )
 _USER_INT_KEYS = frozenset({"LEECH_SPLIT_SIZE"})
@@ -520,6 +522,8 @@ async def handle_save_user_settings(request: web.Request):
             update_user_ldata(uid, k, bool(v))
         elif k in _USER_STR_KEYS:
             if k == "SMART_DEFAULT_QUALITY" and v not in QUALITY_PRESETS:
+                continue
+            if k == "LANG" and v not in ("ru", "en"):
                 continue
             update_user_ldata(uid, k, str(v or "").strip())
         elif k in _USER_INT_KEYS:
@@ -1057,6 +1061,30 @@ async def handle_run_command(request: web.Request):
     return web.json_response({"ok": True})
 
 
+async def handle_user_mention(request: web.Request):
+    body = await request.json()
+    uid = int(body.get("uid") or 0)
+    target_uid = int(body.get("target_uid") or 0)
+    if uid != Config.OWNER_ID:
+        return web.json_response({"error": "Owner only"}, status=403)
+    if not target_uid or not TgClient.bot:
+        return web.json_response({"error": "Missing target_uid"}, status=400)
+    prof = (bot_cache.get("user_profiles") or {}).get(target_uid) or {}
+    name = prof.get("name") or f"ID {target_uid}"
+    uname = f" (@{prof['username']})" if prof.get("username") else ""
+    from html import escape
+
+    await TgClient.bot.send_message(
+        chat_id=uid,
+        text=(
+            f"👤 <b>Профиль пользователя:</b> "
+            f"<a href='tg://user?id={target_uid}'>{escape(name)}</a>{uname}\n"
+            f"🆔 <code>{target_uid}</code>"
+        ),
+    )
+    return web.json_response({"ok": True})
+
+
 async def start_tma_server():
     global _runner
     if _runner is not None:
@@ -1087,6 +1115,7 @@ async def start_tma_server():
     app.router.add_get("/internal/tg_files", handle_tg_files_list)
     app.router.add_post("/internal/tg_files/delete", handle_tg_files_delete)
     app.router.add_post("/internal/command", handle_run_command)
+    app.router.add_post("/internal/user_mention", handle_user_mention)
 
     _runner = web.AppRunner(app)
     await _runner.setup()
