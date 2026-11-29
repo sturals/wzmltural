@@ -103,7 +103,14 @@ async def _proxy_bot(method: str, path: str, json_body: dict | None = None):
 
 @router.get("/webapp", response_class=HTMLResponse)
 async def webapp_page(request: Request):
-    return templates.TemplateResponse(request, "webapp.html")
+    return templates.TemplateResponse(
+        request,
+        "webapp.html",
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "Pragma": "no-cache",
+        },
+    )
 
 
 @router.get("/api/tma/session")
