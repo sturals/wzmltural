@@ -322,7 +322,7 @@ _BOT_INT_KEYS = frozenset(
 )
 
 
-def _build_users_overview() -> list[dict]:
+async def _build_users_overview() -> list[dict]:
     now_ts = time()
     activity = bot_cache.get("user_activity") or {}
     active_counts: dict[int, int] = {}
@@ -342,6 +342,22 @@ def _build_users_overview() -> list[dict]:
             uids.add(uid)
     if Config.OWNER_ID:
         uids.add(Config.OWNER_ID)
+
+    profiles = bot_cache.setdefault("user_profiles", {})
+    missing = [u for u in uids if u not in profiles]
+    if missing and TgClient.bot:
+        for m_uid in missing[:25]:
+            try:
+                u_obj = await TgClient.bot.get_users(m_uid)
+                if u_obj:
+                    profiles[m_uid] = {
+                        "username": getattr(u_obj, "username", "") or "",
+                        "name": getattr(u_obj, "full_name", "")
+                        or getattr(u_obj, "first_name", "")
+                        or "",
+                    }
+            except Exception:
+                profiles[m_uid] = {"username": "", "name": ""}
 
     rows = []
     for uid in uids:
@@ -421,7 +437,7 @@ async def handle_get_settings(request: web.Request):
             **{k: str(getattr(Config, k, "") or "") for k in _BOT_STR_KEYS},
             **{k: int(getattr(Config, k, 0) or 0) for k in _BOT_INT_KEYS},
         }
-        users_overview = _build_users_overview()
+        users_overview = await _build_users_overview()
 
     user_files = {
         "USER_COOKIE_FILE": ospath.exists(f"cookies/{uid}/cookies.txt"),
@@ -824,12 +840,36 @@ async def handle_vps_files_list(request: web.Request):
     except Exception:
         disk_free, disk_total = "", ""
 
+    # Map VPS_FOLDER_TOKEN -> user display name (only for OWNER_ID root listing)
+    token_owner: dict[str, str] = {}
+    if uid == Config.OWNER_ID and not subpath:
+        profiles = bot_cache.get("user_profiles") or {}
+        for u_id, u_dict in user_data.items():
+            tok = (u_dict or {}).get("VPS_FOLDER_TOKEN")
+            if tok:
+                p = profiles.get(u_id) or {}
+                uname = p.get("username")
+                label = p.get("name") or (f"@{uname}" if uname else f"ID {u_id}")
+                if uname and p.get("name"):
+                    label = f"{label} (@{uname})"
+                token_owner[tok] = label
+
     items = []
+    user_folders = []
     for name in listdir(target):
         full = ospath.join(target, name)
         try:
             st = os_stat(full)
             is_dir = ospath.isdir(full)
+            if uid == Config.OWNER_ID and not subpath and is_dir and name.startswith("u_"):
+                user_folders.append(
+                    {
+                        "folder": name,
+                        "owner": token_owner.get(name, name),
+                        "mtime": st.st_mtime,
+                    }
+                )
+                continue
             items.append(
                 {
                     "name": name,
@@ -842,11 +882,13 @@ async def handle_vps_files_list(request: web.Request):
         except Exception:
             continue
     items.sort(key=lambda x: (not x["is_dir"], -x["mtime"], x["name"].lower()))
+    user_folders.sort(key=lambda x: (-x["mtime"], x["owner"].lower()))
     return web.json_response(
         {
             "path": subpath,
             "prefix": ufolder,
             "items": items,
+            "user_folders": user_folders if (uid == Config.OWNER_ID and not subpath) else None,
             "disk_free": disk_free,
             "disk_total": disk_total,
             "serve_url": (Config.RCLONE_SERVE_URL or "").rstrip("/"),
@@ -898,7 +940,7 @@ async def handle_tg_files_list(request: web.Request):
     if not _is_uid_allowed(uid):
         return web.json_response({"error": "Unauthorized user"}, status=403)
     is_owner = uid == Config.OWNER_ID
-    docs = await database.get_leech_history(uid, is_owner=is_owner)
+    docs = await database.get_leech_history(uid, is_owner=False)
     items = []
     for d in docs:
         items.append(

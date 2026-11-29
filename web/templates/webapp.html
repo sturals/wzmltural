@@ -651,6 +651,8 @@
       </div>
       <div id="vps-files-list" class="dir-list" style="max-height:360px;"></div>
     </div>
+
+    <div class="card hidden" id="vps-users-files-card"></div>
   </div>
 
   <!-- TAB: PRESETS & SETTINGS -->
@@ -1505,11 +1507,14 @@
           ? `Сейчас: <b>${u.active}</b> • 15 мин: <b>${u.recent_15m}</b> • Всего: <b>${u.total}</b>`
           : `Active: <b>${u.active}</b> • 15m: <b>${u.recent_15m}</b> • Total: <b>${u.total}</b>`;
         const unameHtml = u.username ? ` <span class="set-key">@${u.username}</span>` : "";
+        const linkAttrs = u.profile_url.startsWith("https://")
+          ? `href="#" onclick="openUserProfile('${u.profile_url}');return false;"`
+          : `href="${u.profile_url}"`;
         html += `
           <div class="set-row">
             <div class="set-head">
               <div>
-                <div class="set-title"><a href="#" onclick="openUserProfile('${u.profile_url}');return false;" style="color:var(--btn);text-decoration:none;">👤 ${u.tag}${unameHtml}</a> <span class="set-key">[${u.role}]</span> ${badge}</div>
+                <div class="set-title"><a ${linkAttrs} style="color:var(--btn);text-decoration:none;">👤 ${u.tag}${unameHtml}</a> <span class="set-key">[${u.role}]</span> ${badge}</div>
                 <div class="set-desc" style="margin-bottom:0;">${stats}</div>
               </div>
               <div style="display:flex;gap:6px;align-items:center;">
@@ -1630,6 +1635,7 @@
         if (data.disk_free) {
           diskEl.textContent = `${state.lang === "ru" ? "Свободно" : "Free"}: ${data.disk_free} / ${data.disk_total}`;
         }
+        renderUserVpsFolders(data.user_folders);
         box.innerHTML = "";
         if (vpsFilesPath) {
           const up = document.createElement("div");
@@ -1699,6 +1705,50 @@
       } catch (e) {
         box.innerHTML = `<div class="dir-item">${e.message}</div>`;
       }
+    }
+
+    function renderUserVpsFolders(folders) {
+      const card = document.getElementById("vps-users-files-card");
+      if (!card) return;
+      if (!folders) {
+        card.classList.add("hidden");
+        return;
+      }
+      card.classList.remove("hidden");
+      const isRu = state.lang === "ru";
+      const title = isRu
+        ? `👥 Файлы пользователей на VPS (${folders.length})`
+        : `👥 Users VPS Files (${folders.length})`;
+      if (!folders.length) {
+        card.innerHTML = `<div class="section-label" style="margin:0;">${title}</div><div class="empty" style="padding:14px 0;">${t("vps_empty")}</div>`;
+        return;
+      }
+      const det = document.createElement("details");
+      const sum = document.createElement("summary");
+      sum.style.cssText = "cursor:pointer;font-weight:700;font-size:13px;";
+      sum.textContent = title;
+      det.appendChild(sum);
+
+      const list = document.createElement("div");
+      list.className = "dir-list";
+      list.style.marginTop = "10px";
+      folders.forEach((uf) => {
+        const row = document.createElement("div");
+        row.className = "dir-item";
+        row.innerHTML = `
+          <span style="flex:1;min-width:0;word-break:break-word;">📁 ${uf.owner} <span class="set-key">(${uf.folder})</span></span>
+          <span style="display:flex;gap:6px;align-items:center;">
+            <button class="cmd-copy">📂</button>
+            <button class="btn btn-danger">🗑</button>
+          </span>
+        `;
+        row.querySelector(".cmd-copy").onclick = () => loadVpsFiles(uf.folder);
+        row.querySelector(".btn-danger").onclick = () => deleteVpsFile(uf.folder);
+        list.appendChild(row);
+      });
+      det.appendChild(list);
+      card.innerHTML = "";
+      card.appendChild(det);
     }
 
     async function deleteVpsFile(relPath) {
