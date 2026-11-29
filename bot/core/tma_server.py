@@ -84,6 +84,7 @@ async def handle_user_state(request: web.Request):
     u_dict = user_data.get(uid) or {}
     return web.json_response(
         {
+            "is_owner": uid == Config.OWNER_ID,
             "default_quality": get_user_preset(uid) or "1080p",
             "default_rclone_path": u_dict.get("RCLONE_PATH")
             or Config.RCLONE_PATH
@@ -461,6 +462,9 @@ async def handle_user_file(request: web.Request):
         if ospath.exists(target):
             os_remove(target)
         update_user_ldata(uid, kind, "")
+        if kind == "RCLONE_CONFIG":
+            update_user_ldata(uid, "USER_TOKENS", False)
+            update_user_ldata(uid, "RCLONE_PATH", "")
         await database.update_user_data(uid)
         return web.json_response({"ok": True, "exists": False})
 
@@ -494,6 +498,8 @@ async def handle_save_user_settings(request: web.Request):
         return web.json_response({"error": "Invalid values"}, status=400)
 
     for k, v in values.items():
+        if k == "LEECH_DUMP_CHAT" and uid != Config.OWNER_ID:
+            continue
         if k in _USER_BOOL_KEYS:
             update_user_ldata(uid, k, bool(v))
         elif k in _USER_STR_KEYS:

@@ -449,9 +449,12 @@
 
   <div class="topbar">
     <div class="brand">⚡ WZML-X Studio</div>
-    <div class="lang-switch">
-      <button id="lang-ru" class="lang-btn" onclick="setLang('ru')">🇷🇺 RU</button>
-      <button id="lang-en" class="lang-btn" onclick="setLang('en')">🇬🇧 EN</button>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <div class="lang-switch">
+        <button id="lang-ru" class="lang-btn" onclick="setLang('ru')">🇷🇺 RU</button>
+        <button id="lang-en" class="lang-btn" onclick="setLang('en')">🇬🇧 EN</button>
+      </div>
+      <button id="tab-cfg-btn" class="lang-btn" style="background:var(--sec-bg);border:1px solid var(--border);padding:5px 9px;font-size:14px;" onclick="switchTab('cfg')" title="Настройки">⚙️</button>
     </div>
   </div>
 
@@ -462,7 +465,6 @@
     <button id="tab-files-btn" class="tab-btn" onclick="switchTab('files')"></button>
     <button id="tab-srch-btn" class="tab-btn" onclick="switchTab('search')"></button>
     <button id="tab-cmd-btn" class="tab-btn" onclick="switchTab('cmds')"></button>
-    <button id="tab-cfg-btn" class="tab-btn" onclick="switchTab('cfg')"></button>
   </div>
 
   <!-- TAB: DOWNLOAD -->
@@ -930,14 +932,14 @@
         en_u: "<code>/count gdrive_folder_link</code>.",
       },
       {
-        cat: "cloud", cmd: "/del", tpl: "/del ",
+        cat: "cloud", cmd: "/del", tpl: "/del ", ownerOnly: true,
         ru: "Удаляет файл или папку с Google Drive по ссылке (только для владельца/sudo).",
         en: "Deletes a file or folder from Google Drive by link.",
         ru_u: "<code>/del ссылка_на_gdrive</code>.",
         en_u: "<code>/del gdrive_link</code>.",
       },
       {
-        cat: "cloud", cmd: "/gdclean", tpl: "/gdclean",
+        cat: "cloud", cmd: "/gdclean", tpl: "/gdclean", ownerOnly: true,
         ru: "Очищает корзину Google Drive или удаляет дубликаты.",
         en: "Cleans Google Drive trash or duplicates.",
         ru_u: "Просто отправь <code>/gdclean</code> и выбери действие кнопками.",
@@ -972,7 +974,7 @@
         en_u: "<code>/select GID</code> or reply to the task.",
       },
       {
-        cat: "settings", cmd: "/stats", tpl: "/stats",
+        cat: "settings", cmd: "/stats", tpl: "/stats", ownerOnly: true,
         ru: "Показывает нагрузку на VPS (CPU, RAM, свободное место на диске, трафик и аптайм).",
         en: "Shows VPS health: CPU, RAM, free disk space, network, and uptime.",
         ru_u: "Отправь <code>/stats</code>.",
@@ -993,14 +995,14 @@
         en_u: "Send <code>/rss</code>.",
       },
       {
-        cat: "settings", cmd: "/restart", tpl: "/restart",
+        cat: "settings", cmd: "/restart", tpl: "/restart", ownerOnly: true,
         ru: "Перезапускает бота и подтягивает обновления (только для владельца).",
         en: "Restarts the bot process (owner only).",
         ru_u: "Отправь <code>/restart</code>.",
         en_u: "Send <code>/restart</code>.",
       },
       {
-        cat: "settings", cmd: "/log", tpl: "/log",
+        cat: "settings", cmd: "/log", tpl: "/log", ownerOnly: true,
         ru: "Присылает файл логов `log.txt` для диагностики ошибок (только для владельца).",
         en: "Sends `log.txt` for troubleshooting (owner only).",
         ru_u: "Отправь <code>/log</code>.",
@@ -1017,6 +1019,7 @@
 
     const state = {
       lang: defaultLang,
+      isOwner: false,
       tab: sid ? "dl" : tsid ? "tor" : "queue",
       mode: "leech",
       torMode: "leech",
@@ -1055,7 +1058,7 @@
       document.getElementById("tab-files-btn").textContent = t("tab_files");
       document.getElementById("tab-srch-btn").textContent = t("tab_search");
       document.getElementById("tab-cmd-btn").textContent = t("tab_cmds");
-      document.getElementById("tab-cfg-btn").textContent = t("tab_cfg");
+      document.getElementById("tab-cfg-btn").textContent = "⚙️";
 
       document.querySelectorAll("[data-i18n]").forEach((el) => {
         el.textContent = t(el.getAttribute("data-i18n"));
@@ -1077,7 +1080,12 @@
     function setLang(lang) {
       state.lang = lang;
       localStorage.setItem("wz_lang", lang);
-      applyI18n();
+      api("/api/tma/user").then((u) => {
+      state.isOwner = Boolean(u && u.is_owner);
+      if (state.tab === "cmds") renderCommands();
+    }).catch(() => {});
+
+    applyI18n();
       if (state.tab === "queue") loadQueue();
       if (state.tab === "cfg") loadUserConfig();
     }
@@ -1170,6 +1178,7 @@
         if (state.cmdCat !== "all" && state.cmdCat !== cat.id) return;
         const items = COMMANDS.filter((item) => {
           if (item.cat !== cat.id) return false;
+          if (item.ownerOnly && !state.isOwner) return false;
           if (!q) return true;
           const hay = `${item.cmd} ${item.ru} ${item.en} ${item.ru_u} ${item.en_u}`.toLowerCase();
           return hay.includes(q);
@@ -1325,7 +1334,7 @@
       { key: "MEDIA_GROUP", type: "bool", ru_t: "Группировать в альбом", en_t: "Media Group", ru_d: "Объединять несколько файлов из одной задачи в единый альбом Telegram.", en_d: "Group multiple uploaded files into a Telegram album." },
       { key: "EQUAL_SPLITS", type: "bool", ru_t: "Равные части при нарезке", en_t: "Equal Splits", ru_d: "Если файл больше лимита Telegram, делить его на равные части.", en_d: "Split oversized files into equal-sized parts." },
       { key: "LEECH_SPLIT_SIZE", type: "number", ru_t: "Лимит части (в байтах)", en_t: "Leech Split Size (bytes)", ru_d: "Макс. размер одной части для Telegram (0 = автоматически 2 ГБ / 4 ГБ).", en_d: "Max part size in bytes for Telegram (0 = auto 2GB/4GB)." },
-      { key: "LEECH_DUMP_CHAT", type: "text", ru_t: "Чат для выгрузки (Dump)", en_t: "Leech Dump Chat", ru_d: "ID канала/группы, куда отправлять файлы вместо лички (оставьте пустым для ЛС).", en_d: "Channel/chat ID to send leeched files to (empty = PM)." },
+      { key: "LEECH_DUMP_CHAT", type: "text", ownerOnly: true, ru_t: "Чат для выгрузки (Dump)", en_t: "Leech Dump Chat", ru_d: "ID канала/группы, куда отправлять файлы вместо лички (оставьте пустым для ЛС).", en_d: "Channel/chat ID to send leeched files to (empty = PM)." },
       { key: "LEECH_PREFIX", type: "text", ru_t: "Префикс имени файла", en_t: "Filename Prefix", ru_d: "Текст, который добавится в начало имени каждого отправленного файла.", en_d: "Text prepended to uploaded filenames." },
       { key: "LEECH_SUFFIX", type: "text", ru_t: "Суффикс имени файла", en_t: "Filename Suffix", ru_d: "Текст, который добавится в конец имени файла перед расширением.", en_d: "Text appended to uploaded filenames." },
       { key: "LEECH_CAPTION", type: "text", ru_t: "Подпись к файлам", en_t: "Leech Caption", ru_d: "Свой шаблон подписи под загружаемыми в Telegram файлами.", en_d: "Custom caption template for Telegram uploads." },
@@ -1723,6 +1732,7 @@
       const box = document.getElementById(containerId);
       box.innerHTML = "";
       schema.forEach((f) => {
+        if (f.ownerOnly && !state.isOwner) return;
         const row = document.createElement("div");
         row.className = "set-row";
         const title = state.lang === "ru" ? f.ru_t : f.en_t;
@@ -1781,6 +1791,7 @@
           api("/api/tma/user"),
           api("/api/tma/settings"),
         ]);
+        state.isOwner = Boolean(sData.is_owner);
         state.cfgQuality = uData.default_quality || "1080p";
         document.getElementById("cfg-rclone-input").value = uData.default_rclone_path || "";
         const keys = (uData.qualities || []).map((q) => q.key);
@@ -2244,6 +2255,11 @@
         showToast(e.message);
       }
     }
+
+    api("/api/tma/user").then((u) => {
+      state.isOwner = Boolean(u && u.is_owner);
+      if (state.tab === "cmds") renderCommands();
+    }).catch(() => {});
 
     applyI18n();
     if (sid) {
