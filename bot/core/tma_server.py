@@ -268,6 +268,7 @@ _USER_BOOL_KEYS = frozenset(
         "STOP_DUPLICATE",
         "USER_TOKENS",
         "USE_DEFAULT_COOKIE",
+        "IOS_H264",
     }
 )
 _USER_STR_KEYS = frozenset(
