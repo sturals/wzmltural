@@ -186,6 +186,14 @@ async def tma_save_user_settings(request: Request):
     return await _proxy_bot("POST", "/internal/settings/user", json_body=body)
 
 
+@router.post("/api/tma/settings/user_file")
+async def tma_user_file(request: Request):
+    uid = _require_uid(request)
+    body = await request.json()
+    body["uid"] = uid
+    return await _proxy_bot("POST", "/internal/settings/user_file", json_body=body)
+
+
 @router.post("/api/tma/settings/bot")
 async def tma_save_bot_settings(request: Request):
     uid = _require_uid(request)

@@ -1,8 +1,9 @@
 from asyncio import iscoroutinefunction, sleep
+from base64 import b64decode
 from configparser import RawConfigParser
 from hmac import compare_digest
 from json import loads
-from os import getenv, listdir, path as ospath, remove as os_remove, stat as os_stat
+from os import getenv, listdir, makedirs, path as ospath, remove as os_remove, stat as os_stat
 from shutil import disk_usage, rmtree
 from time import time
 
@@ -421,14 +422,66 @@ async def handle_get_settings(request: web.Request):
         }
         users_overview = _build_users_overview()
 
+    user_files = {
+        "USER_COOKIE_FILE": ospath.exists(f"cookies/{uid}/cookies.txt"),
+        "RCLONE_CONFIG": ospath.exists(f"rclone/{uid}.conf"),
+        "TOKEN_PICKLE": ospath.exists(f"tokens/{uid}.pickle"),
+        "THUMBNAIL": ospath.exists(f"thumbnails/{uid}.jpg"),
+    }
+
     return web.json_response(
         {
             "is_owner": uid == Config.OWNER_ID,
             "user_settings": user_settings,
+            "user_files": user_files,
             "bot_settings": bot_settings,
             "users_overview": users_overview,
         }
     )
+
+
+async def handle_user_file(request: web.Request):
+    body = await request.json()
+    uid = int(body.get("uid") or 0)
+    if not _is_uid_allowed(uid):
+        return web.json_response({"error": "Unauthorized user"}, status=403)
+    kind = str(body.get("kind") or "").strip()
+    action = str(body.get("action") or "upload").strip()
+    path_map = {
+        "USER_COOKIE_FILE": f"cookies/{uid}/cookies.txt",
+        "RCLONE_CONFIG": f"rclone/{uid}.conf",
+        "TOKEN_PICKLE": f"tokens/{uid}.pickle",
+        "THUMBNAIL": f"thumbnails/{uid}.jpg",
+    }
+    target = path_map.get(kind)
+    if not target:
+        return web.json_response({"error": "Invalid file kind"}, status=400)
+
+    if action == "delete":
+        if ospath.exists(target):
+            os_remove(target)
+        update_user_ldata(uid, kind, "")
+        await database.update_user_data(uid)
+        return web.json_response({"ok": True, "exists": False})
+
+    b64 = str(body.get("content_b64") or "").strip()
+    if not b64:
+        return web.json_response({"error": "Empty file"}, status=400)
+    try:
+        raw = b64decode(b64, validate=True)
+    except Exception:
+        return web.json_response({"error": "Invalid file encoding"}, status=400)
+    if len(raw) > 2 * 1024 * 1024:
+        return web.json_response({"error": "File too large (max 2MB)"}, status=400)
+
+    parent = ospath.dirname(target)
+    if parent:
+        makedirs(parent, exist_ok=True)
+    with open(target, "wb") as f:
+        f.write(raw)
+    update_user_ldata(uid, kind, target)
+    await database.update_user_data(uid)
+    return web.json_response({"ok": True, "exists": True})
 
 
 async def handle_save_user_settings(request: web.Request):
@@ -972,6 +1025,7 @@ async def start_tma_server():
     app.router.add_post("/internal/start", handle_start)
     app.router.add_get("/internal/settings", handle_get_settings)
     app.router.add_post("/internal/settings/user", handle_save_user_settings)
+    app.router.add_post("/internal/settings/user_file", handle_user_file)
     app.router.add_post("/internal/settings/bot", handle_save_bot_settings)
     app.router.add_post("/internal/settings/user_limit", handle_save_user_limit)
     app.router.add_get("/internal/torrent/session/{tsid}", handle_tor_session)

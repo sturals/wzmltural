@@ -679,6 +679,7 @@
 
     <div id="cfg-sub-user" class="hidden">
       <div class="card" id="user-guide-card"></div>
+      <div class="card" id="user-files-card"></div>
       <div class="card" id="user-settings-list"></div>
       <button class="btn" onclick="saveUserSettings()" data-i18n="save_user_cfg"></button>
     </div>
@@ -894,13 +895,6 @@
         en_u: "<code>/qbleech magnet:?xt=...</code>. Add <code>-s</code> to select specific files inside the torrent.",
       },
       {
-        cat: "leech", cmd: "/ytdlleech", tpl: "/ytdlleech ",
-        ru: "Классическая команда yt-dlp с ручным выбором всех форматов и отправкой в Telegram (для простых случаев проще просто кинуть ссылку без команд).",
-        en: "Classic yt-dlp command with manual format picker and Telegram upload.",
-        ru_u: "<code>/ytdlleech ссылка</code> — удобно, если нужен нестандартный формат или флаг <code>-i 5</code> для нескольких ссылок.",
-        en_u: "<code>/ytdlleech url</code> — useful for custom flags or multi-link batches.",
-      },
-      {
         cat: "mirror", cmd: "/mirror", tpl: "/mirror ",
         ru: "Скачивает файл по прямой ссылке/торренту и загружает его в настроенное облако (Rclone / Google Drive), возвращая ссылку.",
         en: "Downloads a link/torrent and uploads it to your configured cloud storage (Rclone / Google Drive).",
@@ -913,13 +907,6 @@
         en: "Downloads a torrent via qBittorrent and mirrors it to cloud storage.",
         ru_u: "<code>/qbmirror magnet:?xt=... -s</code> (ключ <code>-s</code> откроет выбор файлов перед скачиванием).",
         en_u: "<code>/qbmirror magnet:?xt=... -s</code> (<code>-s</code> lets you pick files first).",
-      },
-      {
-        cat: "mirror", cmd: "/ytdl", tpl: "/ytdl ",
-        ru: "Скачивает видео через yt-dlp и загружает в облако (для обычных видео проще кинуть ссылку без команды и нажать «Скачать и залить»).",
-        en: "Downloads video via yt-dlp and mirrors it to cloud storage.",
-        ru_u: "<code>/ytdl ссылка</code> или ответом на сообщение со ссылкой.",
-        en_u: "<code>/ytdl url</code> or reply to a message containing a link.",
       },
       {
         cat: "mirror", cmd: "/clone", tpl: "/clone ",
@@ -957,13 +944,6 @@
         en_u: "Send <code>/gdclean</code> and choose an action.",
       },
       {
-        cat: "queue", cmd: "/status", tpl: "/status",
-        ru: "Показывает в чате текущие загрузки, скорость, прогресс и кнопки управления (удобнее смотреть здесь во вкладке «Очередь»).",
-        en: "Shows active downloads, speed, progress, and controls in chat (also live in the Queue tab).",
-        ru_u: "Отправь <code>/status</code> в чат.",
-        en_u: "Send <code>/status</code> in chat.",
-      },
-      {
         cat: "queue", cmd: "/cancel", tpl: "/cancel ",
         ru: "Останавливает конкретную загрузку по её GID (или ответом на сообщение задачи).",
         en: "Cancels a specific task by GID or by replying to the task message.",
@@ -992,27 +972,6 @@
         en_u: "<code>/select GID</code> or reply to the task.",
       },
       {
-        cat: "settings", cmd: "/usetting", tpl: "/usetting",
-        ru: "Личные настройки пользователя: загрузка своего rclone.conf, cookies, префиксов, миниатюр, размера сплита и способа передачи.",
-        en: "User settings: upload custom rclone.conf, cookies, prefixes, thumbnails, split size, and upload mode.",
-        ru_u: "Отправь <code>/usetting</code> в личку боту.",
-        en_u: "Send <code>/usetting</code> to the bot.",
-      },
-      {
-        cat: "settings", cmd: "/bsetting", tpl: "/bsetting",
-        ru: "Глобальные настройки всего бота (только для владельца): токены, лимиты, пути по умолчанию, настройки Aria2/qBittorrent.",
-        en: "Global bot settings (owner only): tokens, limits, default paths, Aria2/qBittorrent config.",
-        ru_u: "Отправь <code>/bsetting</code>.",
-        en_u: "Send <code>/bsetting</code>.",
-      },
-      {
-        cat: "settings", cmd: "/webapp", tpl: "/webapp",
-        ru: "Отправляет кнопку быстрого открытия этой панели управления (Mini App).",
-        en: "Sends a button to open this Mini App dashboard.",
-        ru_u: "Или просто нажми синюю кнопку меню слева от поля ввода.",
-        en_u: "Or tap the blue menu button on the left of the input bar.",
-      },
-      {
         cat: "settings", cmd: "/stats", tpl: "/stats",
         ru: "Показывает нагрузку на VPS (CPU, RAM, свободное место на диске, трафик и аптайм).",
         en: "Shows VPS health: CPU, RAM, free disk space, network, and uptime.",
@@ -1025,13 +984,6 @@
         en: "Generates a direct web streaming link for Telegram media files.",
         ru_u: "Ответь <code>/stream</code> на видео/файл в чате.",
         en_u: "Reply <code>/stream</code> to any video/file in chat.",
-      },
-      {
-        cat: "settings", cmd: "/search", tpl: "/search ",
-        ru: "Поиск торрентов по встроенным трекерам прямо из Telegram.",
-        en: "Searches torrents across built-in indexers right inside Telegram.",
-        ru_u: "<code>/search название_фильма</code>.",
-        en_u: "<code>/search movie_title</code>.",
       },
       {
         cat: "settings", cmd: "/rss", tpl: "/rss",
@@ -1404,6 +1356,78 @@
       { key: "DISABLE_TORRENTS", type: "bool", ru_t: "Отключить торренты", en_t: "Disable Torrents", ru_d: "Отключить qBittorrent / Aria2 для торрентов.", en_d: "Disable torrent downloads." },
     ];
 
+    function renderUserFiles(filesObj) {
+      const box = document.getElementById("user-files-card");
+      if (!box) return;
+      const isRu = state.lang === "ru";
+      const items = [
+        { key: "USER_COOKIE_FILE", accept: ".txt", ru: "🍪 Свои куки (cookies.txt)", en: "🍪 Personal Cookies (cookies.txt)" },
+        { key: "RCLONE_CONFIG", accept: ".conf", ru: "☁️ Свой Rclone (rclone.conf)", en: "☁️ Personal Rclone (rclone.conf)" },
+        { key: "TOKEN_PICKLE", accept: ".pickle", ru: "🔑 Google Drive (token.pickle)", en: "🔑 Google Drive (token.pickle)" },
+        { key: "THUMBNAIL", accept: "image/*", ru: "🖼 Своя обложка (Thumbnail)", en: "🖼 Custom Thumbnail" },
+      ];
+      box.innerHTML = `<div class="section-label">${isRu ? "📂 Личные файлы (вместо /usetting)" : "📂 Personal Files"}</div>`;
+      items.forEach((it) => {
+        const exists = Boolean(filesObj && filesObj[it.key]);
+        const row = document.createElement("div");
+        row.className = "set-row";
+        row.innerHTML = `
+          <div class="set-head">
+            <div>
+              <div class="set-title">${isRu ? it.ru : it.en}</div>
+              <div class="set-key">${exists ? (isRu ? "✅ Загружен" : "✅ Uploaded") : (isRu ? "⚪ Не загружен" : "⚪ Not set")}</div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input type="file" accept="${it.accept}" id="uf-${it.key}" class="hidden" />
+              <button class="cmd-copy" onclick="document.getElementById('uf-${it.key}').click()">📤 ${isRu ? "Загрузить" : "Upload"}</button>
+              ${exists ? `<button class="btn btn-danger" onclick="deleteUserFile('${it.key}')">🗑</button>` : ""}
+            </div>
+          </div>
+        `;
+        row.querySelector(`#uf-${it.key}`).onchange = (ev) => {
+          const file = ev.target.files && ev.target.files[0];
+          if (file) uploadUserFile(it.key, file);
+        };
+        box.appendChild(row);
+      });
+    }
+
+    function uploadUserFile(kind, file) {
+      if (file.size > 2 * 1024 * 1024) {
+        showToast(state.lang === "ru" ? "Файл больше 2 МБ" : "File too large (max 2MB)");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const resStr = String(reader.result || "");
+          const b64 = resStr.includes(",") ? resStr.split(",")[1] : resStr;
+          await api("/api/tma/settings/user_file", {
+            method: "POST",
+            body: JSON.stringify({ kind, action: "upload", content_b64: b64 }),
+          });
+          showToast(t("settings_saved"));
+          loadUserConfig();
+        } catch (e) {
+          showToast(e.message);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function deleteUserFile(kind) {
+      try {
+        await api("/api/tma/settings/user_file", {
+          method: "POST",
+          body: JSON.stringify({ kind, action: "delete" }),
+        });
+        showToast(t("vps_deleted"));
+        loadUserConfig();
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
     function renderUserGuide() {
       const box = document.getElementById("user-guide-card");
       if (!box) return;
@@ -1767,6 +1791,7 @@
         renderQualityPills("cfg-qualities", keys, state.cfgQuality, rerender);
 
         renderSchemaList("user-settings-list", USER_SCHEMA, sData.user_settings || {}, "uset");
+        renderUserFiles(sData.user_files || {});
         renderUserGuide();
         const botBtn = document.getElementById("sub-bot-btn");
         const clearAllBtn = document.getElementById("vps-clear-all-btn");
