@@ -343,7 +343,7 @@ def _card_buttons(sess: dict, first_time: bool = False):
             "f_body",
         )
     buttons.data_button("❌ Отмена", f"smartdl {sid} cancel", "footer")
-    return buttons.build_menu(1)
+    return buttons.build_menu(1, fb_cols=1)
 
 
 def _quality_once_buttons(sid: str):

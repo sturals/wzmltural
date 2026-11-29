@@ -280,3 +280,11 @@ async def tma_tg_files_delete(request: Request):
     body = await request.json()
     body["uid"] = uid
     return await _proxy_bot("POST", "/internal/tg_files/delete", json_body=body)
+
+
+@router.post("/api/tma/command")
+async def tma_run_command(request: Request):
+    uid = _require_uid(request)
+    body = await request.json()
+    body["uid"] = uid
+    return await _proxy_bot("POST", "/internal/command", json_body=body)

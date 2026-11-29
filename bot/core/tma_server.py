@@ -879,6 +879,83 @@ async def handle_tg_files_delete(request: web.Request):
     return web.json_response({"ok": True})
 
 
+_OWNER_ONLY_CMDS = frozenset({"/bsetting", "/log", "/restart", "/del"})
+
+
+async def handle_run_command(request: web.Request):
+    body = await request.json()
+    uid = int(body.get("uid") or 0)
+    cmd = str(body.get("cmd") or "").strip().lower()
+    arg = str(body.get("arg") or "").strip()
+    if not _is_uid_allowed(uid):
+        return web.json_response({"error": "Unauthorized user"}, status=403)
+    if not cmd.startswith("/"):
+        return web.json_response({"error": "Invalid command"}, status=400)
+    if cmd in _OWNER_ONLY_CMDS and uid != Config.OWNER_ID:
+        return web.json_response({"error": "Owner only command"}, status=403)
+
+    from ..modules import (
+        bot_help,
+        bot_stats,
+        cancel_all_buttons,
+        clone_node,
+        count_node,
+        delete_file,
+        drive_clean,
+        gdrive_search,
+        get_rss_menu,
+        leech,
+        log,
+        mirror,
+        ping,
+        qb_leech,
+        qb_mirror,
+        restart_bot,
+        send_bot_settings,
+        send_user_settings,
+        task_status,
+        ytdl,
+        ytdl_leech,
+    )
+
+    cmd_map = {
+        "/leech": leech,
+        "/qbleech": qb_leech,
+        "/ytdlleech": ytdl_leech,
+        "/mirror": mirror,
+        "/qbmirror": qb_mirror,
+        "/ytdl": ytdl,
+        "/clone": clone_node,
+        "/list": gdrive_search,
+        "/count": count_node,
+        "/del": delete_file,
+        "/gdclean": drive_clean,
+        "/status": task_status,
+        "/cancelall": cancel_all_buttons,
+        "/usetting": send_user_settings,
+        "/bsetting": send_bot_settings,
+        "/stats": bot_stats,
+        "/rss": get_rss_menu,
+        "/restart": restart_bot,
+        "/log": log,
+        "/ping": ping,
+        "/help": bot_help,
+    }
+    handler = cmd_map.get(cmd)
+    if not handler:
+        return web.json_response(
+            {"error": f"Команда {cmd} выполняется только ответом на сообщение в чате"},
+            status=400,
+        )
+
+    full_text = f"{cmd} {arg}".strip()
+    msg = await TgClient.bot.send_message(chat_id=uid, text=full_text)
+    msg.from_user = await TgClient.bot.get_users(uid)
+    msg.command = [cmd.lstrip("/")] + (arg.split() if arg else [])
+    await handler(TgClient.bot, msg)
+    return web.json_response({"ok": True})
+
+
 async def start_tma_server():
     global _runner
     if _runner is not None:
@@ -907,6 +984,7 @@ async def start_tma_server():
     app.router.add_post("/internal/vps_files/delete", handle_vps_files_delete)
     app.router.add_get("/internal/tg_files", handle_tg_files_list)
     app.router.add_post("/internal/tg_files/delete", handle_tg_files_delete)
+    app.router.add_post("/internal/command", handle_run_command)
 
     _runner = web.AppRunner(app)
     await _runner.setup()

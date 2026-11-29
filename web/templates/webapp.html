@@ -459,6 +459,7 @@
     <button id="tab-dl-btn" class="tab-btn" onclick="switchTab('dl')"></button>
     <button id="tab-tor-btn" class="tab-btn hidden" onclick="switchTab('tor')"></button>
     <button id="tab-q-btn" class="tab-btn" onclick="switchTab('queue')"></button>
+    <button id="tab-files-btn" class="tab-btn" onclick="switchTab('files')"></button>
     <button id="tab-srch-btn" class="tab-btn" onclick="switchTab('search')"></button>
     <button id="tab-cmd-btn" class="tab-btn" onclick="switchTab('cmds')"></button>
     <button id="tab-cfg-btn" class="tab-btn" onclick="switchTab('cfg')"></button>
@@ -625,13 +626,37 @@
     <div id="cmd-list"></div>
   </div>
 
+  <!-- TAB: FILES -->
+  <div id="pane-files" class="hidden">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+        <div class="section-label" style="margin:0;" data-i18n="tg_files_title"></div>
+        <button class="cmd-copy" onclick="loadTgFiles()">↻</button>
+      </div>
+      <div id="tg-files-list" class="dir-list" style="max-height:280px;"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+        <div>
+          <div class="section-label" style="margin:0;" data-i18n="vps_files_title"></div>
+          <div id="vps-disk-info" class="set-key"></div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="cmd-copy" onclick="loadVpsFiles(vpsFilesPath)">↻</button>
+          <button id="vps-clear-all-btn" class="btn btn-danger hidden" onclick="clearAllVpsFiles()" data-i18n="vps_clear_all"></button>
+        </div>
+      </div>
+      <div id="vps-files-list" class="dir-list" style="max-height:360px;"></div>
+    </div>
+  </div>
+
   <!-- TAB: PRESETS & SETTINGS -->
   <div id="pane-cfg" class="hidden">
     <div class="subtabs">
       <button id="sub-presets-btn" class="subtab-btn active" onclick="switchCfgSub('presets')" data-i18n="sub_presets"></button>
       <button id="sub-user-btn" class="subtab-btn" onclick="switchCfgSub('user')" data-i18n="sub_user"></button>
       <button id="sub-bot-btn" class="subtab-btn hidden" onclick="switchCfgSub('bot')" data-i18n="sub_bot"></button>
-      <button id="sub-files-btn" class="subtab-btn" onclick="switchCfgSub('files')" data-i18n="sub_files"></button>
     </div>
 
     <div id="cfg-sub-presets">
@@ -663,30 +688,6 @@
       <div class="card" id="bot-settings-list"></div>
       <button class="btn" onclick="saveBotSettings()" data-i18n="save_bot_cfg"></button>
     </div>
-
-    <div id="cfg-sub-files" class="hidden">
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-          <div class="section-label" style="margin:0;" data-i18n="tg_files_title"></div>
-          <button class="cmd-copy" onclick="loadTgFiles()">↻</button>
-        </div>
-        <div id="tg-files-list" class="dir-list" style="max-height:280px;"></div>
-      </div>
-
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-          <div>
-            <div class="section-label" style="margin:0;" data-i18n="vps_files_title"></div>
-            <div id="vps-disk-info" class="set-key"></div>
-          </div>
-          <div style="display:flex; gap:6px;">
-            <button class="cmd-copy" onclick="loadVpsFiles(vpsFilesPath)">↻</button>
-            <button id="vps-clear-all-btn" class="btn btn-danger hidden" onclick="clearAllVpsFiles()" data-i18n="vps_clear_all"></button>
-          </div>
-        </div>
-        <div id="vps-files-list" class="dir-list" style="max-height:360px;"></div>
-      </div>
-    </div>
   </div>
 
   <script>
@@ -713,8 +714,12 @@
         tab_dl: "🎬 Загрузка",
         tab_tor: "🧲 Торрент",
         tab_q: "📋 Очередь",
+        tab_files: "📁 Файлы",
         tab_search: "🔎 Поиск",
         tab_cmds: "🧭 Команды",
+        cmd_run: "▶️ Запустить",
+        cmd_sent: "✅ Команда выполнена — смотри чат!",
+        cmd_arg_ph: "Вставьте ссылку или запрос...",
         tor_engine: "Движок торрента",
         tor_opt_select: "Выбрать файлы после старта (в очереди)",
         tor_opt_extract: "Распаковать архивы после скачивания",
@@ -732,7 +737,7 @@
         search_empty: "Ничего не найдено",
         quick_link_title: "⚡ Быстрый запуск по ссылке",
         quick_link_ph: "Вставьте ссылку на видео, magnet или файл...",
-        tab_cfg: "⚙️ Настройки",
+        tab_cfg: "⚙️ Настр.",
         sub_presets: "🎯 Пресеты",
         sub_user: "👤 Личные",
         sub_bot: "🤖 Бот",
@@ -788,8 +793,12 @@
         tab_dl: "🎬 Download",
         tab_tor: "🧲 Torrent",
         tab_q: "📋 Queue",
+        tab_files: "📁 Files",
         tab_search: "🔎 Search",
         tab_cmds: "🧭 Commands",
+        cmd_run: "▶️ Run",
+        cmd_sent: "✅ Done — check bot chat!",
+        cmd_arg_ph: "Paste link or query...",
         tor_engine: "Torrent Engine",
         tor_opt_select: "Select files after start (in Queue)",
         tor_opt_extract: "Extract archives after download",
@@ -1091,6 +1100,7 @@
       document.getElementById("tab-dl-btn").textContent = t("tab_dl");
       document.getElementById("tab-tor-btn").textContent = t("tab_tor");
       document.getElementById("tab-q-btn").textContent = t("tab_q");
+      document.getElementById("tab-files-btn").textContent = t("tab_files");
       document.getElementById("tab-srch-btn").textContent = t("tab_search");
       document.getElementById("tab-cmd-btn").textContent = t("tab_cmds");
       document.getElementById("tab-cfg-btn").textContent = t("tab_cfg");
@@ -1140,8 +1150,8 @@
 
     function switchTab(tab) {
       state.tab = tab;
-      const map = { dl: "tab-dl-btn", tor: "tab-tor-btn", queue: "tab-q-btn", search: "tab-srch-btn", cmds: "tab-cmd-btn", cfg: "tab-cfg-btn" };
-      const panes = { dl: "pane-dl", tor: "pane-tor", queue: "pane-queue", search: "pane-search", cmds: "pane-cmds", cfg: "pane-cfg" };
+      const map = { dl: "tab-dl-btn", tor: "tab-tor-btn", queue: "tab-q-btn", files: "tab-files-btn", search: "tab-srch-btn", cmds: "tab-cmd-btn", cfg: "tab-cfg-btn" };
+      const panes = { dl: "pane-dl", tor: "pane-tor", queue: "pane-queue", files: "pane-files", search: "pane-search", cmds: "pane-cmds", cfg: "pane-cfg" };
       Object.keys(panes).forEach((k) => {
         document.getElementById(panes[k]).classList.toggle("hidden", k !== tab);
         document.getElementById(map[k]).classList.toggle("active", k === tab);
@@ -1153,6 +1163,9 @@
       if (tab === "queue") {
         loadQueue();
         state.queueTimer = setInterval(loadQueue, 3000);
+      } else if (tab === "files") {
+        loadTgFiles();
+        loadVpsFiles(vpsFilesPath);
       } else if (tab === "cfg") {
         loadUserConfig();
       } else if (tab === "cmds") {
@@ -1221,22 +1234,66 @@
           card.className = "cmd-card";
           const desc = state.lang === "ru" ? item.ru : item.en;
           const usage = state.lang === "ru" ? item.ru_u : item.en_u;
+          const needsArg = item.tpl.endsWith(" ");
+          const safeId = item.cmd.replace("/", "");
           card.innerHTML = `
             <div class="cmd-head">
-              <span class="cmd-badge">${item.cmd}</span>
-              <button class="cmd-copy">${t("copy")}</button>
+              <span class="cmd-badge" style="cursor:pointer;">${item.cmd}</span>
+              <button class="cmd-copy">${t("cmd_run")}</button>
             </div>
             <div class="cmd-desc">${desc}</div>
             <div class="cmd-usage"><b>${t("usage_lbl")}</b> ${usage}</div>
+            ${needsArg ? `<div id="cmd-box-${safeId}" class="hidden" style="margin-top:8px; display:flex; gap:6px;">
+              <input type="text" id="cmd-inp-${safeId}" placeholder="${t("cmd_arg_ph")}" style="flex:1;padding:8px 10px;font-size:13px;" />
+              <button class="btn" style="width:auto;padding:8px 12px;font-size:13px;">🚀</button>
+            </div>` : ""}
           `;
-          card.querySelector(".cmd-copy").onclick = async () => {
+          const trigger = async () => {
+            if (item.cmd === "/search") { switchTab("search"); return; }
+            if (item.cmd === "/webapp") { switchTab("queue"); return; }
+            if (needsArg) {
+              const box = document.getElementById(`cmd-box-${safeId}`);
+              if (box) {
+                box.classList.toggle("hidden");
+                const inp = document.getElementById(`cmd-inp-${safeId}`);
+                if (inp && !box.classList.contains("hidden")) inp.focus();
+              }
+              return;
+            }
             try {
-              await navigator.clipboard.writeText(item.tpl);
-              showToast(`${t("copied")}: ${item.cmd}`);
-            } catch {
-              showToast(item.tpl);
+              await api("/api/tma/command", {
+                method: "POST",
+                body: JSON.stringify({ cmd: item.cmd, arg: "" }),
+              });
+              showToast(t("cmd_sent"));
+            } catch (e) {
+              showToast(e.message);
             }
           };
+          card.querySelector(".cmd-badge").onclick = trigger;
+          card.querySelector(".cmd-copy").onclick = trigger;
+          if (needsArg) {
+            const box = card.querySelector(`#cmd-box-${safeId}`);
+            const sendBtn = box.querySelector("button");
+            const inp = box.querySelector("input");
+            const submitArg = async () => {
+              const arg = (inp.value || "").trim();
+              if (!arg) { inp.focus(); return; }
+              try {
+                await api("/api/tma/command", {
+                  method: "POST",
+                  body: JSON.stringify({ cmd: item.cmd, arg }),
+                });
+                showToast(t("cmd_sent"));
+                inp.value = "";
+                box.classList.add("hidden");
+              } catch (e) {
+                showToast(e.message);
+              }
+            };
+            sendBtn.onclick = submitArg;
+            inp.onkeydown = (ev) => { if (ev.key === "Enter") submitArg(); };
+          }
           listEl.appendChild(card);
         });
       });
@@ -1459,14 +1516,10 @@
     }
 
     function switchCfgSub(sub) {
-      ["presets", "user", "bot", "files"].forEach((s) => {
+      ["presets", "user", "bot"].forEach((s) => {
         document.getElementById(`cfg-sub-${s}`).classList.toggle("hidden", s !== sub);
         document.getElementById(`sub-${s}-btn`).classList.toggle("active", s === sub);
       });
-      if (sub === "files") {
-        loadTgFiles();
-        loadVpsFiles(vpsFilesPath);
-      }
     }
 
     async function loadTgFiles() {

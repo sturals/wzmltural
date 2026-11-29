@@ -84,7 +84,7 @@ def _tor_card_buttons(sess: dict):
             "f_body",
         )
     buttons.data_button("❌ Отмена", f"smarttor {tsid} cancel", "footer")
-    return buttons.build_menu(1)
+    return buttons.build_menu(1, fb_cols=1)
 
 
 def serialize_torrent_session(tsid: str) -> dict | None:
