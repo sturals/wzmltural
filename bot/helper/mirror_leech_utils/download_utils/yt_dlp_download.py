@@ -205,16 +205,18 @@ class YoutubeDLHelper:
                     ydl.download([self._listener.link])
                 except DownloadError as e:
                     err_s = str(e)
+                    err_l = err_s.lower()
                     if (
-                        "429" in err_s
-                        and "subtitle" in err_s.lower()
-                        and (
-                            self.opts.get("writesubtitles")
-                            or self.opts.get("writeautomaticsub")
-                        )
+                        "subtitle" in err_l
+                        or "timedtext" in err_l
+                        or "ffmpegembedsubtitle" in err_l
+                    ) and (
+                        self.opts.get("writesubtitles")
+                        or self.opts.get("writeautomaticsub")
+                        or self.opts.get("embedsubtitles")
                     ):
                         LOGGER.warning(
-                            "Subtitle 429 error, retrying video download without subtitles"
+                            f"Subtitle download/embed failed ({err_s}), retrying without subtitles"
                         )
                         self.opts["writesubtitles"] = False
                         self.opts["writeautomaticsub"] = False
@@ -223,12 +225,13 @@ class YoutubeDLHelper:
                             self.opts["postprocessors"] = [
                                 pp
                                 for pp in self.opts["postprocessors"]
-                                if pp.get("key") != "FFmpegEmbedSubtitle"
+                                if pp.get("key")
+                                not in ("FFmpegEmbedSubtitle", "FFmpegSubtitlesConvertor")
                             ]
                         async_to_sync(
                             send_message,
                             self._listener.message,
-                            "⚠️ <b>YouTube заблокировал субтитры (429).</b> Скачиваю видео без них...",
+                            "⚠️ <b>Не удалось скачать/встроить субтитры.</b> Скачиваю видео без них...",
                         )
                         try:
                             with YoutubeDL(self.opts) as ydl_retry:

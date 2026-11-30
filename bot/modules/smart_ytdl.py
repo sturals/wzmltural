@@ -157,12 +157,13 @@ def _build_ytdl_format(
         opt["writesubtitles"] = True
         opt["writeautomaticsub"] = True
         opt["subtitleslangs"] = subs_langs
-        opt.setdefault("sleep_interval_subtitles", 3)
+        opt.setdefault("sleep_interval_subtitles", 5)
         opt.setdefault("subtitlesformat", "srt/vtt/best")
         if embed_subs and preset_key != "audio":
             opt["embedsubtitles"] = True
             postprocessors = list(opt.get("postprocessors") or [])
-            postprocessors.append({"key": "FFmpegEmbedSubtitle"})
+            postprocessors.append({"key": "FFmpegSubtitlesConvertor", "format": "srt"})
+            postprocessors.append({"key": "FFmpegEmbedSubtitle", "already_have_subtitle": False})
             opt["postprocessors"] = postprocessors
 
     return qual, opt
@@ -497,12 +498,13 @@ async def launch_smart_ytdl(
             opt["writesubtitles"] = True
             opt["writeautomaticsub"] = True
             opt["subtitleslangs"] = subs_langs
-            opt.setdefault("sleep_interval_subtitles", 3)
+            opt.setdefault("sleep_interval_subtitles", 5)
             opt.setdefault("subtitlesformat", "srt/vtt/best")
             if embed_subs:
                 opt["embedsubtitles"] = True
                 pp = list(opt.get("postprocessors") or [])
-                pp.append({"key": "FFmpegEmbedSubtitle"})
+                pp.append({"key": "FFmpegSubtitlesConvertor", "format": "srt"})
+                pp.append({"key": "FFmpegEmbedSubtitle", "already_have_subtitle": False})
                 opt["postprocessors"] = pp
     else:
         qual, opt = _build_ytdl_format(
