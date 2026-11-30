@@ -1,8 +1,11 @@
+from .. import user_data
+from ..core.config_manager import Config
 from ..helper.ext_utils.bot_utils import COMMAND_USAGE, new_task
 from ..helper.ext_utils.help_messages import (
     YT_HELP_DICT,
     MIRROR_HELP_DICT,
     CLONE_HELP_DICT,
+    get_help_string,
 )
 from ..helper.telegram_helper.button_build import ButtonMaker
 from ..helper.telegram_helper.message_utils import (
@@ -44,4 +47,8 @@ async def arg_usage(_, query):
 
 @new_task
 async def bot_help(_, message):
-    await send_message(message, help_string)
+    user = getattr(message, "from_user", None)
+    uid = user.id if user else 0
+    u_lang = (user_data.get(uid) or {}).get("LANG") or "ru"
+    is_owner = uid == Config.OWNER_ID or bool((user_data.get(uid) or {}).get("SUDO"))
+    await send_message(message, get_help_string(lang=u_lang, is_owner=is_owner))

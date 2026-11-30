@@ -517,22 +517,115 @@ def get_bot_commands():
 BOT_COMMANDS = get_bot_commands()
 
 
-def get_help_string():
+_RU_HELP_MAP = {
+    "Mirror": "Скачать файл по ссылке/торренту и залить в облако (VPS / Rclone / Drive).",
+    "QbMirror": "Скачать торрент через qBittorrent и залить в облако.",
+    "JdMirror": "Скачать через JDownloader и залить в облако.",
+    "NzbMirror": "Скачать NZB через Sabnzbd и залить в облако.",
+    "Ytdl": "Скачать видео (YouTube, Instagram, TikTok и др.) и залить в облако.",
+    "UpHoster": "Загрузить файл на внешние файлообменники (DDL).",
+    "Leech": "Скачать файл по ссылке/торренту и отправить в Telegram.",
+    "QbLeech": "Скачать торрент через qBittorrent и отправить в Telegram.",
+    "JdLeech": "Скачать через JDownloader и отправить в Telegram.",
+    "NzbLeech": "Скачать NZB через Sabnzbd и отправить в Telegram.",
+    "SeedrLink": "Получить прямую HTTP-ссылку из Seedr.",
+    "YtdlLeech": "Скачать видео (YouTube, Instagram, TikTok и др.) и отправить в Telegram.",
+    "Clone": "[drive_url]: Скопировать файл или папку в Google Drive.",
+    "Count": "[drive_url]: Посчитать количество и размер файлов в Google Drive.",
+    "Delete": "[drive_url]: Удалить файл/папку из Google Drive (только владелец и Sudo).",
+    "UserSet": "[параметр]: Личные настройки пользователя.",
+    "BotSet": "[параметр]: Глобальные настройки бота (только владелец).",
+    "Select": "Выбрать нужные файлы внутри торрента или NZB (по GID или ответом).",
+    "CancelTask": "[gid]: Отменить задачу по GID или ответом на сообщение.",
+    "ForceStart": "[gid]: Запустить задачу из очереди принудительно.",
+    "CancelAll": "[статус]: Отменить все активные задачи (или по статусу).",
+    "List": "[запрос]: Поиск файлов на подключённом Google Drive.",
+    "Search": "[запрос]: Поиск торрентов на трекерах.",
+    "Status": "Показать статус всех текущих загрузок.",
+    "Stats": "Показать статистику сервера (CPU, RAM, диск, аптайм).",
+    "Ping": "Проверить скорость отклика бота (только владелец и Sudo).",
+    "Authorize": "Выдать доступ к боту пользователю или чату (только владелец и Sudo).",
+    "UnAuthorize": "Забрать доступ к боту у пользователя или чата (только владелец и Sudo).",
+    "Users": "Список пользователей и их лимиты (только владелец и Sudo).",
+    "AddSudo": "Назначить Sudo-администратора (только владелец).",
+    "RmSudo": "Снять Sudo-права (только владелец).",
+    "BlackList": "Заблокировать пользователя (только владелец и Sudo).",
+    "RmBlackList": "Разблокировать пользователя (только владелец и Sudo).",
+    "AddImage": "Добавить картинку в галерею бота (ответом на фото или ссылку).",
+    "Images": "Просмотр и управление галереей картинок.",
+    "Restart": "Перезапустить и обновить бота (только владелец и Sudo).",
+    "RestartSessions": "Перезагрузить пользовательские сессии (только владелец и Sudo).",
+    "Log": "Скачать лог-файл бота для диагностики (только владелец и Sudo).",
+    "Shell": "Выполнить команду в терминале сервера (только владелец).",
+    "AExec": "Выполнить асинхронный Python-код (только владелец).",
+    "Exec": "Выполнить синхронный Python-код (только владелец).",
+    "ClearLocals": "Очистить переменные aexec/exec (только владелец).",
+    "Rss": "Меню подписок RSS.",
+    "Help": "Подробная справка по командам бота.",
+    "Memory": "Использование памяти и профилировщик (только владелец и Sudo).",
+    "Anilist": "Поиск аниме, персонажей и манги на AniList.",
+    "Character": "Поиск персонажей аниме/манги на AniList.",
+    "Manga": "Поиск манги на AniList.",
+    "AnimeHelp": "Справка по командам AniList.",
+    "ExportSession": "Пошаговая генерация Pyrogram string-сессии.",
+    "Imdb": "Поиск фильмов и сериалов на IMDb.",
+    "MediaInfo": "Показать технические данные MediaInfo медиафайла.",
+    "Mdl": "Поиск дорам и фильмов на MyDramaList.",
+    "NzbSearch": "Поиск по Usenet-индексаторам через Hydra.",
+    "Speedtest": "Замерить скорость интернета сервера.",
+}
+
+_ADMIN_ONLY_KEYS = frozenset(
+    {
+        "Delete",
+        "BotSet",
+        "Ping",
+        "Authorize",
+        "UnAuthorize",
+        "Users",
+        "AddSudo",
+        "RmSudo",
+        "BlackList",
+        "RmBlackList",
+        "Restart",
+        "RestartSessions",
+        "Log",
+        "Shell",
+        "AExec",
+        "Exec",
+        "ClearLocals",
+        "Memory",
+    }
+)
+
+
+def get_help_string(lang="en", is_owner=True):
     from ..telegram_helper.bot_commands import BotCommands
 
-    help_lines = ["NOTE: Try each command without any argument to see more details."]
+    is_ru = lang == "ru"
+    help_lines = [
+        "<i>Подсказка: отправь любую команду без аргументов, чтобы увидеть подробную инструкцию.</i>"
+        if is_ru
+        else "NOTE: Try each command without any argument to see more details."
+    ]
 
     commands = BotCommands.get_commands()
 
     for key, cmds in commands.items():
+        if not is_owner and key in _ADMIN_ONLY_KEYS:
+            continue
         cmd_attr = getattr(BotCommands, f"{key}Command", None)
         if not cmd_attr:
             continue
 
         if isinstance(cmd_attr, list):
-            cmd_str = f"/{' or /'.join(cmd_attr)}"
+            cmd_str = f"/{' или /'.join(cmd_attr)}" if is_ru else f"/{' or /'.join(cmd_attr)}"
         else:
             cmd_str = f"/{cmd_attr}"
+
+        if is_ru and key in _RU_HELP_MAP:
+            help_lines.append(f"{cmd_str}: {_RU_HELP_MAP[key]}")
+            continue
 
         if key == "Mirror":
             help_lines.append(f"{cmd_str}: Start mirroring to cloud.")

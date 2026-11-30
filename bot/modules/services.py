@@ -95,9 +95,20 @@ async def start(_, message):
             return await send_message(message, msg, reply_markup)
 
     if await CustomFilters.authorized(_, message):
-        start_string = lang.START_MSG.format(
-            cmd=BotCommands.HelpCommand[0],
-        )
+        u_lang = (user_data.get(userid) or {}).get("LANG") or "ru"
+        if u_lang == "ru":
+            start_string = (
+                "👋 <b>Привет! Я Turfilebot.</b>\n\n"
+                "Умею скачивать видео и файлы с YouTube, Instagram, TikTok, "
+                "торрентов, прямых ссылок и облаков — и отправлять их в "
+                "<b>Telegram</b>, на <b>VPS</b> или в <b>Rclone / Google Drive</b>.\n\n"
+                "🚀 Просто отправь мне ссылку, торрент-файл или открой <b>Панель</b> внизу.\n"
+                f"📖 Список команд: /{BotCommands.HelpCommand[0]}"
+            )
+        else:
+            start_string = lang.START_MSG.format(
+                cmd=BotCommands.HelpCommand[0],
+            )
         await send_message(message, start_string, reply_markup, photo="IMAGES")
     elif Config.BOT_PM:
         await send_message(
