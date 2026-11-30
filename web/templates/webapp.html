@@ -1347,6 +1347,17 @@
       { key: "USE_DEFAULT_COOKIE", type: "bool", ru_t: "Общие cookies.txt", en_t: "Use Default Cookies", ru_d: "Брать общий cookies.txt сервера для yt-dlp вместо пользовательского.", en_d: "Use server's default cookies.txt for yt-dlp." },
     ];
 
+    const UPHOSTER_SCHEMA = [
+      { key: "UPHOSTER_SERVICE", type: "select", opts: [["gofile", "GoFile (без ключа)"], ["pixeldrain", "Pixeldrain"], ["buzzheavier", "Buzzheavier"], ["devuploads", "DevUploads"], ["vikingfile", "VikingFile"]], ru_t: "Сервис по умолчанию", en_t: "Default Hoster", ru_d: "Куда загружать файлы командой /up (GoFile работает без ключа).", en_d: "Default hoster for /up uploads (GoFile works without a key)." },
+      { key: "GOFILE_TOKEN", type: "text", ru_t: "GoFile Token (необязательно)", en_t: "GoFile Token (optional)", ru_d: "Токен аккаунта GoFile, чтобы файлы сохранялись в ваш профиль.", en_d: "Optional GoFile account token." },
+      { key: "GOFILE_FOLDER_ID", type: "text", ru_t: "GoFile Folder ID (необязательно)", en_t: "GoFile Folder ID (optional)", ru_d: "ID конкретной папки в GoFile.", en_d: "Target GoFile folder ID." },
+      { key: "PIXELDRAIN_KEY", type: "text", ru_t: "Pixeldrain API Key", en_t: "Pixeldrain API Key", ru_d: "Ключ API из настроек аккаунта Pixeldrain.", en_d: "API key from Pixeldrain account." },
+      { key: "BUZZHEAVIER_TOKEN", type: "text", ru_t: "Buzzheavier Token", en_t: "Buzzheavier Token", ru_d: "Токен аккаунта Buzzheavier.", en_d: "Buzzheavier account token." },
+      { key: "BUZZHEAVIER_FOLDER_ID", type: "text", ru_t: "Buzzheavier Folder ID", en_t: "Buzzheavier Folder ID", ru_d: "ID папки в Buzzheavier (необязательно).", en_d: "Optional Buzzheavier folder ID." },
+      { key: "DEVUPLOADS_KEY", type: "text", ru_t: "DevUploads API Key", en_t: "DevUploads API Key", ru_d: "Ключ API DevUploads.", en_d: "DevUploads API key." },
+      { key: "VIKINGFILE_HASH", type: "text", ru_t: "VikingFile Hash", en_t: "VikingFile Hash", ru_d: "Хэш пользователя VikingFile.", en_d: "VikingFile user hash." },
+    ];
+
     const BOT_SCHEMA = [
       { key: "DEFAULT_UPLOAD", type: "select", opts: [["rc", "Rclone"], ["gd", "Google Drive"], ["mega", "Mega"]], ru_t: "Облако по умолчанию", en_t: "Default Upload", ru_d: "Глобальное облако для всех пользователей по умолчанию.", en_d: "Global default cloud destination." },
       { key: "RCLONE_PATH", type: "text", ru_t: "Глобальный RCLONE_PATH", en_t: "Global RCLONE_PATH", ru_d: "Папка в Rclone по умолчанию для всего бота.", en_d: "Global default Rclone path." },
@@ -1866,6 +1877,26 @@
         renderQualityPills("cfg-qualities", keys, state.cfgQuality, rerender);
 
         renderSchemaList("user-settings-list", USER_SCHEMA, sData.user_settings || {}, "uset");
+        const uList = document.getElementById("user-settings-list");
+        const upDet = document.createElement("details");
+        upDet.style.marginTop = "12px";
+        upDet.style.border = "1px solid var(--border)";
+        upDet.style.borderRadius = "12px";
+        upDet.style.padding = "10px 12px";
+        upDet.style.background = "rgba(255,255,255,.02)";
+        const upSum = document.createElement("summary");
+        upSum.style.cursor = "pointer";
+        upSum.style.fontWeight = "600";
+        upSum.style.fontSize = "13px";
+        upSum.style.color = "var(--text)";
+        upSum.textContent = state.lang === "ru" ? "📦 Файлообменники (UpHoster /up)" : "📦 File Hosters (UpHoster /up)";
+        const upBox = document.createElement("div");
+        upBox.id = "user-uphoster-list";
+        upBox.style.marginTop = "10px";
+        upDet.appendChild(upSum);
+        upDet.appendChild(upBox);
+        uList.appendChild(upDet);
+        renderSchemaList("user-uphoster-list", UPHOSTER_SCHEMA, sData.user_settings || {}, "uset");
         renderUserFiles(sData.user_files || {});
         renderUserGuide();
         const botBtn = document.getElementById("sub-bot-btn");
@@ -1886,9 +1917,13 @@
 
     async function saveUserSettings() {
       try {
+        const vals = Object.assign(
+          collectSchemaValues(USER_SCHEMA, "uset"),
+          collectSchemaValues(UPHOSTER_SCHEMA, "uset")
+        );
         await api("/api/tma/settings/user", {
           method: "POST",
-          body: JSON.stringify({ values: collectSchemaValues(USER_SCHEMA, "uset") }),
+          body: JSON.stringify({ values: vals }),
         });
         showToast(t("settings_saved"));
       } catch (e) {

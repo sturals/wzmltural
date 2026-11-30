@@ -505,6 +505,8 @@ def get_bot_commands():
         for plugin_info in plugin_manager.list_plugins():
             if plugin_info.enabled and plugin_info.commands:
                 for cmd in plugin_info.commands:
+                    if cmd.lower() in ("nzbsearch", "ns"):
+                        continue
                     key = cmd.capitalize()
                     if key not in commands:
                         commands[key] = (
@@ -599,6 +601,18 @@ _ADMIN_ONLY_KEYS = frozenset(
 )
 
 
+_HIDDEN_HELP_KEYS = frozenset(
+    {
+        "JdMirror",
+        "JdLeech",
+        "NzbMirror",
+        "NzbLeech",
+        "Nzbsearch",
+        "NzbSearch",
+    }
+)
+
+
 def get_help_string(lang="en", is_owner=True):
     from ..telegram_helper.bot_commands import BotCommands
 
@@ -612,6 +626,8 @@ def get_help_string(lang="en", is_owner=True):
     commands = BotCommands.get_commands()
 
     for key, cmds in commands.items():
+        if key in _HIDDEN_HELP_KEYS:
+            continue
         if not is_owner and key in _ADMIN_ONLY_KEYS:
             continue
         cmd_attr = getattr(BotCommands, f"{key}Command", None)

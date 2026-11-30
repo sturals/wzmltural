@@ -288,6 +288,16 @@ _USER_STR_KEYS = frozenset(
         "LEECH_DUMP_CHAT",
         "SMART_DEFAULT_QUALITY",
         "LANG",
+        "UPHOSTER_SERVICE",
+        "GOFILE_TOKEN",
+        "GOFILE_FOLDER_ID",
+        "PIXELDRAIN_KEY",
+        "BUZZHEAVIER_TOKEN",
+        "BUZZHEAVIER_FOLDER_ID",
+        "DEVUPLOADS_KEY",
+        "DEVUPLOADS_FOLDER",
+        "VIKINGFILE_HASH",
+        "VIKINGFILE_FOLDER",
     }
 )
 _USER_INT_KEYS = frozenset({"LEECH_SPLIT_SIZE"})
