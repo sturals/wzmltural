@@ -298,7 +298,9 @@ async def delete_message(*args):
 
 
 async def delete_links(message):
-    if Config.DELETE_LINKS:
+    user = getattr(message, "from_user", None)
+    uid = user.id if user else 0
+    if Config.DELETE_LINKS or (uid and user_data.get(uid, {}).get("DELETE_LINKS", False)):
         await delete_message(message, message.reply_to_message)
 
 

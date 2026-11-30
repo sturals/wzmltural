@@ -601,42 +601,45 @@ class TaskListener(TaskConfig):
                 if self.is_super_chat:
                     await send_message(self.message, pmsg)
 
+            hide_report = bool(self.user_dict.get("HIDE_LEECH_REPORT", False))
             if not files and not self.is_super_chat:
-                await send_message(self.message, msg)
+                if not hide_report:
+                    await send_message(self.message, msg)
             else:
-                log_chat = self.user_id if self.bot_pm else self.message
-                msg += f"〶 <b><u>{'Список файлов:' if is_ru else 'Files List :'}</u></b>\n"
-                fmsg = ""
-                for index, (link, name) in enumerate(files.items(), start=1):
-                    fmsg += f"{index}. {escape(str(name))}"
-                    if Config.MEDIA_STORE and (
-                        self.is_super_chat or Config.LEECH_LOG_CHAT
-                    ):
-                        parts = link.split("/")[-2:]
-                        if len(parts) == 2:
-                            chat_id, msg_id = parts
-                            if chat_id.isdigit():
-                                chat_id = f"-100{chat_id}"
-                            flink = f"https://t.me/{TgClient.BNAME}?start={encode_slink('file' + chat_id + '&&' + msg_id)}"
-                            if is_ru:
-                                fmsg += f"\n┠ <b>Медиа</b> → <a href='{flink}'>Открыть</a> | <a href='https://t.me/share/url?url={flink}'>Поделиться</a>"
-                            else:
-                                fmsg += f"\n┠ <b>Get Media</b> → <a href='{flink}'>Store Link</a> | <a href='https://t.me/share/url?url={flink}'>Share Link</a>"
-                            from ...modules.stream import gen_stream_link
-
-                            slinks = await gen_stream_link(chat_id, msg_id)
-                            if slinks:
+                if not hide_report:
+                    log_chat = self.user_id if self.bot_pm else self.message
+                    msg += f"〶 <b><u>{'Список файлов:' if is_ru else 'Files List :'}</u></b>\n"
+                    fmsg = ""
+                    for index, (link, name) in enumerate(files.items(), start=1):
+                        fmsg += f"{index}. {escape(str(name))}"
+                        if Config.MEDIA_STORE and (
+                            self.is_super_chat or Config.LEECH_LOG_CHAT
+                        ):
+                            parts = link.split("/")[-2:]
+                            if len(parts) == 2:
+                                chat_id, msg_id = parts
+                                if chat_id.isdigit():
+                                    chat_id = f"-100{chat_id}"
+                                flink = f"https://t.me/{TgClient.BNAME}?start={encode_slink('file' + chat_id + '&&' + msg_id)}"
                                 if is_ru:
-                                    fmsg += f"\n┖ <b>Прямая</b> → <a href='{slinks[0]}'>Стрим</a> | <a href='{slinks[1]}'>Скачать</a>"
+                                    fmsg += f"\n┠ <b>Медиа</b> → <a href='{flink}'>Открыть</a> | <a href='https://t.me/share/url?url={flink}'>Поделиться</a>"
                                 else:
-                                    fmsg += f"\n┖ <b>Direct</b> → <a href='{slinks[0]}'>Stream</a> | <a href='{slinks[1]}'>Download</a>"
-                    fmsg += "\n"
-                    if len(fmsg.encode() + msg.encode()) > 4000:
+                                    fmsg += f"\n┠ <b>Get Media</b> → <a href='{flink}'>Store Link</a> | <a href='https://t.me/share/url?url={flink}'>Share Link</a>"
+                                from ...modules.stream import gen_stream_link
+
+                                slinks = await gen_stream_link(chat_id, msg_id)
+                                if slinks:
+                                    if is_ru:
+                                        fmsg += f"\n┖ <b>Прямая</b> → <a href='{slinks[0]}'>Стрим</a> | <a href='{slinks[1]}'>Скачать</a>"
+                                    else:
+                                        fmsg += f"\n┖ <b>Direct</b> → <a href='{slinks[0]}'>Stream</a> | <a href='{slinks[1]}'>Download</a>"
+                        fmsg += "\n"
+                        if len(fmsg.encode() + msg.encode()) > 4000:
+                            await send_message(log_chat, msg + fmsg)
+                            await sleep(1)
+                            fmsg = ""
+                    if fmsg != "":
                         await send_message(log_chat, msg + fmsg)
-                        await sleep(1)
-                        fmsg = ""
-                if fmsg != "":
-                    await send_message(log_chat, msg + fmsg)
         else:
             msg += f"\n│\n┟ <b>{'Тип' if is_ru else 'Type'}</b> → {mime_type}"
             if mime_type == "Folder":

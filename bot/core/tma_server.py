@@ -273,6 +273,8 @@ _USER_BOOL_KEYS = frozenset(
         "USE_DEFAULT_COOKIE",
         "IOS_H264",
         "STREAM_LINKS",
+        "HIDE_LEECH_REPORT",
+        "DELETE_LINKS",
     }
 )
 _USER_STR_KEYS = frozenset(
