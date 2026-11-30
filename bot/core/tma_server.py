@@ -465,6 +465,7 @@ async def handle_get_settings(request: web.Request):
 
     user_files = {
         "USER_COOKIE_FILE": ospath.exists(f"cookies/{uid}/cookies.txt"),
+        "USER_COOKIE_DOMAINS": _extract_cookie_domains(f"cookies/{uid}/cookies.txt"),
         "RCLONE_CONFIG": ospath.exists(f"rclone/{uid}.conf"),
         "TOKEN_PICKLE": ospath.exists(f"tokens/{uid}.pickle"),
         "THUMBNAIL": ospath.exists(f"thumbnails/{uid}.jpg"),
@@ -479,6 +480,48 @@ async def handle_get_settings(request: web.Request):
             "users_overview": users_overview,
         }
     )
+
+
+def _parse_cookie_lines(raw: bytes) -> dict[tuple[str, str, str], str]:
+    entries: dict[tuple[str, str, str], str] = {}
+    text = raw.decode("utf-8", errors="replace")
+    for line in text.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if s.startswith("#") and not s.startswith("#HttpOnly_"):
+            continue
+        cols = s.split("\t")
+        if len(cols) < 7:
+            continue
+        dom = cols[0].removeprefix("#HttpOnly_").lower()
+        entries[(dom, cols[2], cols[5])] = s
+    return entries
+
+
+def _merge_netscape_cookies(existing_raw: bytes, new_raw: bytes) -> bytes:
+    merged = _parse_cookie_lines(existing_raw)
+    merged.update(_parse_cookie_lines(new_raw))
+    lines = ["# Netscape HTTP Cookie File", *merged.values()]
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def _extract_cookie_domains(path: str) -> list[str]:
+    if not ospath.exists(path):
+        return []
+    try:
+        with open(path, "rb") as f:
+            entries = _parse_cookie_lines(f.read())
+    except Exception:
+        return []
+    seen = []
+    for dom, _, _ in entries:
+        root = ".".join(dom.lstrip(".").split(".")[-2:])
+        if root and root not in seen:
+            seen.append(root)
+        if len(seen) >= 5:
+            break
+    return seen
 
 
 async def handle_user_file(request: web.Request):
@@ -521,6 +564,10 @@ async def handle_user_file(request: web.Request):
     parent = ospath.dirname(target)
     if parent:
         makedirs(parent, exist_ok=True)
+    if kind == "USER_COOKIE_FILE" and action == "merge" and ospath.exists(target):
+        with open(target, "rb") as f:
+            existing_raw = f.read()
+        raw = _merge_netscape_cookies(existing_raw, raw)
     with open(target, "wb") as f:
         f.write(raw)
     update_user_ldata(uid, kind, target)

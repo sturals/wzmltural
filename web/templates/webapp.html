@@ -1441,30 +1441,41 @@
       box.innerHTML = `<div class="section-label">${isRu ? "📂 Личные файлы (вместо /usetting)" : "📂 Personal Files"}</div>`;
       items.forEach((it) => {
         const exists = Boolean(filesObj && filesObj[it.key]);
+        const domains = it.key === "USER_COOKIE_FILE" && Array.isArray(filesObj?.USER_COOKIE_DOMAINS) && filesObj.USER_COOKIE_DOMAINS.length
+          ? ` (${filesObj.USER_COOKIE_DOMAINS.join(", ")})`
+          : "";
+        const canMerge = it.key === "USER_COOKIE_FILE" && exists;
         const row = document.createElement("div");
         row.className = "set-row";
         row.innerHTML = `
           <div class="set-head">
             <div>
               <div class="set-title">${isRu ? it.ru : it.en}</div>
-              <div class="set-key">${exists ? (isRu ? "✅ Загружен" : "✅ Uploaded") : (isRu ? "⚪ Не загружен" : "⚪ Not set")}</div>
+              <div class="set-key">${exists ? (isRu ? `✅ Загружен${domains}` : `✅ Uploaded${domains}`) : (isRu ? "⚪ Не загружен" : "⚪ Not set")}</div>
             </div>
-            <div style="display:flex;gap:6px;align-items:center;">
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
               <input type="file" accept="${it.accept}" id="uf-${it.key}" class="hidden" />
-              <button class="cmd-copy" onclick="document.getElementById('uf-${it.key}').click()">📤 ${isRu ? "Загрузить" : "Upload"}</button>
+              ${canMerge ? `<input type="file" accept="${it.accept}" id="uf-merge-${it.key}" class="hidden" /><button class="cmd-copy" onclick="document.getElementById('uf-merge-${it.key}').click()">➕ ${isRu ? "Дополнить" : "Merge"}</button>` : ""}
+              <button class="cmd-copy" onclick="document.getElementById('uf-${it.key}').click()">📤 ${isRu ? (exists ? "Заменить" : "Загрузить") : (exists ? "Replace" : "Upload")}</button>
               ${exists ? `<button class="btn btn-danger" onclick="deleteUserFile('${it.key}')">🗑</button>` : ""}
             </div>
           </div>
         `;
         row.querySelector(`#uf-${it.key}`).onchange = (ev) => {
           const file = ev.target.files && ev.target.files[0];
-          if (file) uploadUserFile(it.key, file);
+          if (file) uploadUserFile(it.key, file, "upload");
         };
+        if (canMerge) {
+          row.querySelector(`#uf-merge-${it.key}`).onchange = (ev) => {
+            const file = ev.target.files && ev.target.files[0];
+            if (file) uploadUserFile(it.key, file, "merge");
+          };
+        }
         box.appendChild(row);
       });
     }
 
-    function uploadUserFile(kind, file) {
+    function uploadUserFile(kind, file, action = "upload") {
       if (file.size > 2 * 1024 * 1024) {
         showToast(state.lang === "ru" ? "Файл больше 2 МБ" : "File too large (max 2MB)");
         return;
@@ -1476,7 +1487,7 @@
           const b64 = resStr.includes(",") ? resStr.split(",")[1] : resStr;
           await api("/api/tma/settings/user_file", {
             method: "POST",
-            body: JSON.stringify({ kind, action: "upload", content_b64: b64 }),
+            body: JSON.stringify({ kind, action, content_b64: b64 }),
           });
           showToast(t("settings_saved"));
           loadUserConfig();
