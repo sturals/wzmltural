@@ -262,6 +262,7 @@ async def handle_start(request: web.Request):
         raw_format=raw_format,
         clip_start=clip_start,
         clip_end=clip_end,
+        compress=bool(body.get("compress", False)),
     )
     if not ok:
         return web.json_response({"error": msg}, status=400)

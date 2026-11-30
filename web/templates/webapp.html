@@ -506,6 +506,13 @@
       </div>
     </div>
 
+    <div class="card">
+      <label class="row-check" style="margin:0;">
+        <input type="checkbox" id="dl-compress" />
+        <span data-i18n="tor_opt_compress"></span>
+      </label>
+    </div>
+
     <div class="card" id="audio-card">
       <div class="section-label" data-i18n="audio_track"></div>
       <select id="audio-select"></select>
@@ -589,6 +596,10 @@
           <button class="seg-btn" onclick="startDirectUrl('leech')" data-i18n="mode_tg"></button>
           <button class="seg-btn" onclick="startDirectUrl('mirror')" data-i18n="mode_cloud"></button>
         </div>
+        <label class="row-check" style="margin-top:8px;">
+          <input type="checkbox" id="quick-compress" />
+          <span data-i18n="tor_opt_compress"></span>
+        </label>
       </div>
     </div>
 
@@ -2061,12 +2072,16 @@
       const box = document.getElementById("queue-list");
       try {
         const data = await api("/api/tma/queue");
-        if (!data.tasks || data.tasks.length === 0) {
+        const tasks = data.tasks || [];
+        if (state.torFilesGid && !tasks.some((x) => x.gid === state.torFilesGid)) {
+          closeTorFiles();
+        }
+        if (tasks.length === 0) {
           box.innerHTML = `<div class="empty">${t("queue_empty")}</div>`;
           return;
         }
         box.innerHTML = "";
-        data.tasks.forEach((tItem) => {
+        tasks.forEach((tItem) => {
           const el = document.createElement("div");
           el.className = "task-item";
           const pct = parseFloat(String(tItem.progress).replace("%", "")) || 0;
@@ -2095,6 +2110,7 @@
           method: "POST",
           body: JSON.stringify({ gid }),
         });
+        if (state.torFilesGid === gid) closeTorFiles();
         showToast(t("cancelled"));
         loadQueue();
       } catch (e) {
@@ -2139,6 +2155,7 @@
               : null,
             clip_start: clipStart || null,
             clip_end: clipEnd || null,
+            compress: Boolean(document.getElementById("dl-compress")?.checked),
           }),
         });
         showToast(t("started"));
@@ -2361,7 +2378,12 @@
       try {
         await api("/api/tma/torrent/start", {
           method: "POST",
-          body: JSON.stringify({ link: quickDirectUrl, mode, engine: "aria2" }),
+          body: JSON.stringify({
+            link: quickDirectUrl,
+            mode,
+            engine: "aria2",
+            compress: Boolean(document.getElementById("quick-compress")?.checked),
+          }),
         });
         showToast(t("started"));
         document.getElementById("quick-direct-box").classList.add("hidden");

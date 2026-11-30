@@ -430,6 +430,7 @@ async def launch_smart_ytdl(
     raw_format: str | None = None,
     clip_start: str | None = None,
     clip_end: str | None = None,
+    compress: bool = False,
 ) -> tuple[bool, str]:
     sess = SMART_SESSIONS.get(sid)
     if not sess:
@@ -460,7 +461,7 @@ async def launch_smart_ytdl(
     task.rc_flags = ""
     task.link = url
     task.source_url = url
-    task.compress = False
+    task.compress = bool(compress)
     task.thumb = ""
     task.split_size = 0
     task.sample_video = False
