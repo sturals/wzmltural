@@ -498,6 +498,14 @@
       </div>
     </div>
 
+    <div class="card hidden" id="clip-card">
+      <div class="section-label" id="clip-label">✂️ Отрезок (необязательно)</div>
+      <div style="display:flex; gap:8px;">
+        <input id="clip-start" type="text" placeholder="От (напр. 01:15)" style="flex:1;" />
+        <input id="clip-end" type="text" placeholder="До (напр. 02:40)" style="flex:1;" />
+      </div>
+    </div>
+
     <div class="card" id="audio-card">
       <div class="section-label" data-i18n="audio_track"></div>
       <select id="audio-select"></select>
@@ -1273,6 +1281,22 @@
 
         state.quality = data.selected_quality || "1080p";
         document.getElementById("dl-rclone-input").value = data.default_rclone_path || "";
+        const clipCard = document.getElementById("clip-card");
+        if (clipCard) {
+          clipCard.classList.toggle("hidden", !data.clip_mode);
+          const lbl = document.getElementById("clip-label");
+          if (lbl) lbl.textContent = state.lang === "ru" ? "✂️ Отрезок (необязательно)" : "✂️ Video Clip (optional)";
+          const cs = document.getElementById("clip-start");
+          const ce = document.getElementById("clip-end");
+          if (cs) {
+            cs.value = data.clip_start || "";
+            cs.placeholder = state.lang === "ru" ? "От (напр. 01:15)" : "From (e.g. 01:15)";
+          }
+          if (ce) {
+            ce.value = data.clip_end || "";
+            ce.placeholder = state.lang === "ru" ? "До (напр. 02:40)" : "To (e.g. 02:40)";
+          }
+        }
 
         const qList = data.available_qualities || Object.keys(Q_LABELS());
         const rerenderQ = (k) => {
@@ -1335,6 +1359,7 @@
       { key: "STREAM_LINKS", type: "bool", ru_t: "Кнопки Стрим / Скачать под видео", en_t: "Stream / Download Buttons", ru_d: "После отправки видео в чат добавлять под ним кнопки онлайн-просмотра и прямой ссылки (копия сохраняется в буферном канале). По умолчанию выключено.", en_d: "Attach online player & direct download buttons under uploaded media (copies media to buffer channel). Off by default." },
       { key: "HIDE_LEECH_REPORT", type: "bool", ru_t: "Скрывать отчёт после выгрузки", en_t: "Hide Post-Upload Report", ru_d: "Не отправлять дополнительное текстовое сообщение со статистикой после того, как видео/файл уже пришёл в чат.", en_d: "Skip sending the extra summary text card after media is uploaded to chat." },
       { key: "DELETE_LINKS", type: "bool", ru_t: "Удалять мои ссылки/команды", en_t: "Delete My Links / Commands", ru_d: "Автоматически удалять ваше сообщение со ссылкой после завершения задачи.", en_d: "Auto-delete your link/command message after the task finishes." },
+      { key: "CLIP_MODE", type: "bool", ru_t: "Обрезка видео по таймкодам (От / До)", en_t: "Video Clipping (From / To)", ru_d: "Добавляет поля От и До в окне скачивания и распознаёт таймкоды в чате (напр. ссылка 01:15-02:40).", en_d: "Adds From/To fields in download view and timecode parsing in chat (e.g. url 01:15-02:40)." },
       { key: "MEDIA_GROUP", type: "bool", ru_t: "Группировать в альбом", en_t: "Media Group", ru_d: "Объединять несколько файлов из одной задачи в единый альбом Telegram.", en_d: "Group multiple uploaded files into a Telegram album." },
       { key: "EQUAL_SPLITS", type: "bool", ru_t: "Равные части при нарезке", en_t: "Equal Splits", ru_d: "Если файл больше лимита Telegram, делить его на равные части.", en_d: "Split oversized files into equal-sized parts." },
       { key: "LEECH_SPLIT_SIZE", type: "number", ru_t: "Лимит части (в байтах)", en_t: "Leech Split Size (bytes)", ru_d: "Макс. размер одной части для Telegram (0 = автоматически 2 ГБ / 4 ГБ).", en_d: "Max part size in bytes for Telegram (0 = auto 2GB/4GB)." },
@@ -2095,6 +2120,10 @@
       btn.textContent = t("starting");
       try {
         const ns = document.getElementById("nerd-format-select");
+        const clipCard = document.getElementById("clip-card");
+        const clipEnabled = clipCard && !clipCard.classList.contains("hidden");
+        const clipStart = clipEnabled ? (document.getElementById("clip-start").value || "").trim() : "";
+        const clipEnd = clipEnabled ? (document.getElementById("clip-end").value || "").trim() : "";
         await api("/api/tma/start", {
           method: "POST",
           body: JSON.stringify({
@@ -2108,6 +2137,8 @@
             rclone_path: state.mode === "mirror"
               ? document.getElementById("dl-rclone-input").value.trim()
               : null,
+            clip_start: clipStart || null,
+            clip_end: clipEnd || null,
           }),
         });
         showToast(t("started"));

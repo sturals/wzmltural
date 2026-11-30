@@ -86,6 +86,7 @@ async def handle_user_state(request: web.Request):
         {
             "is_owner": uid == Config.OWNER_ID,
             "lang": u_dict.get("LANG") or "",
+            "clip_mode": bool(u_dict.get("CLIP_MODE", False)),
             "default_quality": get_user_preset(uid) or "1080p",
             "default_rclone_path": u_dict.get("RCLONE_PATH")
             or Config.RCLONE_PATH
@@ -247,6 +248,8 @@ async def handle_start(request: web.Request):
     embed_subs = bool(body.get("embed_subs", False))
     rclone_path = (body.get("rclone_path") or "").strip() or None
     raw_format = (body.get("raw_format") or "").strip() or None
+    clip_start = (body.get("clip_start") or "").strip() or None
+    clip_end = (body.get("clip_end") or "").strip() or None
 
     ok, msg = await launch_smart_ytdl(
         sid=sid,
@@ -257,6 +260,8 @@ async def handle_start(request: web.Request):
         embed_subs=embed_subs,
         rclone_path=rclone_path,
         raw_format=raw_format,
+        clip_start=clip_start,
+        clip_end=clip_end,
     )
     if not ok:
         return web.json_response({"error": msg}, status=400)
@@ -275,6 +280,7 @@ _USER_BOOL_KEYS = frozenset(
         "STREAM_LINKS",
         "HIDE_LEECH_REPORT",
         "DELETE_LINKS",
+        "CLIP_MODE",
     }
 )
 _USER_STR_KEYS = frozenset(

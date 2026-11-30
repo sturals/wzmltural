@@ -33,7 +33,43 @@ from ..helper.telegram_helper.message_utils import (
 from .ytdlp import YtDlp, extract_info
 
 _URL_RE = r"https?://[^\s<>\"']+"
+_CLIP_RE = r"(?:^|\s)(\d{1,2}(?::\d{1,2}){1,2})\s*[-–—]\s*(\d{1,2}(?::\d{1,2}){1,2})(?=\s|$)"
 _SESSION_TTL = 7200
+
+
+def _parse_timecode(val: str | None) -> float | None:
+    if not val:
+        return None
+    s = str(val).strip()
+    if not s:
+        return None
+    parts = s.split(":")
+    try:
+        if len(parts) == 1:
+            sec = float(parts[0])
+            return sec if sec >= 0 else None
+        if len(parts) == 2:
+            m, sec = int(parts[0]), float(parts[1])
+            return m * 60 + sec if m >= 0 and 0 <= sec < 60 else None
+        if len(parts) == 3:
+            h, m, sec = int(parts[0]), int(parts[1]), float(parts[2])
+            return h * 3600 + m * 60 + sec if h >= 0 and 0 <= m < 60 and 0 <= sec < 60 else None
+    except (TypeError, ValueError):
+        return None
+    return None
+
+
+def _extract_clip_range(text: str, url: str) -> tuple[str | None, str | None, str]:
+    rest = text.replace(url, " ", 1)
+    m = re_search(_CLIP_RE, rest)
+    if not m:
+        return None, None, text
+    s_str, e_str = m.group(1), m.group(2)
+    s_sec, e_sec = _parse_timecode(s_str), _parse_timecode(e_str)
+    if s_sec is None or e_sec is None or e_sec <= s_sec:
+        return None, None, text
+    cleaned = text.replace(m.group(0), " ", 1).strip()
+    return s_str, e_str, cleaned
 
 QUALITY_PRESETS = {
     "360p": {"label": "360p SD", "height": 360},
@@ -272,6 +308,9 @@ def serialize_session_for_tma(sid: str) -> dict | None:
         "audio_tracks": _extract_audio_tracks(info),
         "subtitles": _extract_subtitles(info),
         "default_rclone_path": u_dict.get("RCLONE_PATH") or Config.RCLONE_PATH or "",
+        "clip_mode": bool(u_dict.get("CLIP_MODE", False)),
+        "clip_start": sess.get("clip_start") or "",
+        "clip_end": sess.get("clip_end") or "",
     }
 
 
@@ -310,6 +349,10 @@ def _card_text(sess: dict, first_time: bool = False) -> str:
             lines.append(f"🎯 <b>Разовое качество:</b> {QUALITY_PRESETS[temp_q]['label']}")
         else:
             lines.append(f"⚡ <b>Пресет по умолчанию:</b> {QUALITY_PRESETS[preset]['label']}")
+        if sess.get("clip_start") or sess.get("clip_end"):
+            cs = escape(str(sess.get("clip_start") or "00:00"))
+            ce = escape(str(sess.get("clip_end") or "конец"))
+            lines.append(f"✂️ <b>Отрезок:</b> <code>{cs} — {ce}</code>")
         lines.append("Выберите действие:")
 
     return "\n".join(lines)
@@ -385,6 +428,8 @@ async def launch_smart_ytdl(
     embed_subs: bool = False,
     rclone_path: str | None = None,
     raw_format: str | None = None,
+    clip_start: str | None = None,
+    clip_end: str | None = None,
 ) -> tuple[bool, str]:
     sess = SMART_SESSIONS.get(sid)
     if not sess:
@@ -468,6 +513,18 @@ async def launch_smart_ytdl(
             prefer_h264=is_leech,
         )
 
+    c_start = clip_start if clip_start is not None else sess.get("clip_start")
+    c_end = clip_end if clip_end is not None else sess.get("clip_end")
+    clip_label = ""
+    if task.user_dict.get("CLIP_MODE", False) and (c_start or c_end):
+        s_sec = _parse_timecode(c_start) if c_start else 0.0
+        e_sec = _parse_timecode(c_end) if c_end else float(info.get("duration") or 0)
+        if s_sec is None or e_sec is None or e_sec <= s_sec:
+            return False, "Некорректный диапазон таймкодов (проверьте От и До)."
+        opt["download_ranges"] = [{"start_time": s_sec, "end_time": e_sec}]
+        opt["force_keyframes_at_cuts"] = True
+        clip_label = f"\n<b>Отрезок:</b> ✂️ {escape(str(c_start or '00:00'))} — {escape(str(c_end or 'конец'))}"
+
     try:
         await task.before_start()
     except Exception as e:
@@ -485,7 +542,7 @@ async def launch_smart_ytdl(
             status_msg,
             f"🚀 <b>Задача запущена</b>\n"
             f"<b>Режим:</b> {mode_label}\n"
-            f"<b>Качество:</b> {q_label}",
+            f"<b>Качество:</b> {q_label}{clip_label}",
         )
     except Exception:
         pass
@@ -530,6 +587,8 @@ async def create_smart_session_from_url(uid: int, url: str) -> tuple[bool, str]:
             "url": url,
             "info": info,
             "temp_quality": None,
+            "clip_start": None,
+            "clip_end": None,
             "created_at": time(),
         }
     return True, sid
@@ -556,21 +615,27 @@ async def smart_link_handler(client, message):
     ):
         return
 
-    # В групповых чатах не перехватываем случайные ссылки, только в ЛС
-    # (или можно оставить и в авторизованных чатах, если сообщение состоит в основном из ссылки)
-    if message.chat.type != ChatType.PRIVATE and len(text) > len(url) + 20:
-        return
-
     user = message.from_user or message.sender_chat
     if not user:
         return
     uid = user.id
+    u_dict = user_data.get(uid) or {}
+
+    clip_start = None
+    clip_end = None
+    check_text = text
+    if u_dict.get("CLIP_MODE", False):
+        clip_start, clip_end, check_text = _extract_clip_range(text, url)
+
+    # В групповых чатах не перехватываем случайные ссылки, только в ЛС
+    # (или можно оставить и в авторизованных чатах, если сообщение состоит в основном из ссылки)
+    if message.chat.type != ChatType.PRIVATE and len(check_text) > len(url) + 20:
+        return
 
     status_msg = await send_message(message, "🔍 <b>Анализирую ссылку...</b>")
     if not isinstance(status_msg, type(message)):
         return
 
-    u_dict = user_data.get(uid) or {}
     cookie_to_use = get_cookie_file(u_dict)
     options = {
         "usenetrc": True,
@@ -604,6 +669,8 @@ async def smart_link_handler(client, message):
             "url": url,
             "info": info,
             "temp_quality": None,
+            "clip_start": clip_start,
+            "clip_end": clip_end,
             "created_at": time(),
         }
         SMART_SESSIONS[sid] = sess
