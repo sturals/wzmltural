@@ -525,7 +525,8 @@ async def launch_smart_ytdl(
         if s_sec is None or e_sec is None or e_sec <= s_sec:
             return False, "Некорректный диапазон таймкодов (проверьте От и До)."
         opt["download_ranges"] = [{"start_time": s_sec, "end_time": e_sec}]
-        opt["force_keyframes_at_cuts"] = True
+        if not task.user_dict.get("CLIP_FAST", False):
+            opt["force_keyframes_at_cuts"] = True
         clip_label = f"\n<b>Отрезок:</b> ✂️ {escape(str(c_start or '00:00'))} — {escape(str(c_end or 'конец'))}"
 
     try:

@@ -282,6 +282,7 @@ _USER_BOOL_KEYS = frozenset(
         "HIDE_LEECH_REPORT",
         "DELETE_LINKS",
         "CLIP_MODE",
+        "CLIP_FAST",
     }
 )
 _USER_STR_KEYS = frozenset(

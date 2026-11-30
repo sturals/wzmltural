@@ -1371,6 +1371,7 @@
       { key: "HIDE_LEECH_REPORT", type: "bool", ru_t: "Скрывать отчёт после выгрузки", en_t: "Hide Post-Upload Report", ru_d: "Не отправлять дополнительное текстовое сообщение со статистикой после того, как видео/файл уже пришёл в чат.", en_d: "Skip sending the extra summary text card after media is uploaded to chat." },
       { key: "DELETE_LINKS", type: "bool", ru_t: "Удалять мои ссылки/команды", en_t: "Delete My Links / Commands", ru_d: "Автоматически удалять ваше сообщение со ссылкой после завершения задачи.", en_d: "Auto-delete your link/command message after the task finishes." },
       { key: "CLIP_MODE", type: "bool", ru_t: "Обрезка видео по таймкодам (От / До)", en_t: "Video Clipping (From / To)", ru_d: "Добавляет поля От и До в окне скачивания и распознаёт таймкоды в чате (напр. ссылка 01:15-02:40).", en_d: "Adds From/To fields in download view and timecode parsing in chat (e.g. url 01:15-02:40)." },
+      { key: "CLIP_FAST", type: "bool", ru_t: "↳ Быстрая вырезка (до ±10 сек)", en_t: "↳ Fast Clipping (±10s accuracy)", ru_d: "Вырезает в разы быстрее без перекодировки, но начало/конец могут смещаться до 10 секунд.", en_d: "Cuts much faster without re-encoding, but start/end may shift up to 10s." },
       { key: "MEDIA_GROUP", type: "bool", ru_t: "Группировать в альбом", en_t: "Media Group", ru_d: "Объединять несколько файлов из одной задачи в единый альбом Telegram.", en_d: "Group multiple uploaded files into a Telegram album." },
       { key: "EQUAL_SPLITS", type: "bool", ru_t: "Равные части при нарезке", en_t: "Equal Splits", ru_d: "Если файл больше лимита Telegram, делить его на равные части.", en_d: "Split oversized files into equal-sized parts." },
       { key: "LEECH_SPLIT_SIZE", type: "number", ru_t: "Лимит части (в байтах)", en_t: "Leech Split Size (bytes)", ru_d: "Макс. размер одной части для Telegram (0 = автоматически 2 ГБ / 4 ГБ).", en_d: "Max part size in bytes for Telegram (0 = auto 2GB/4GB)." },
@@ -1913,6 +1914,17 @@
         renderQualityPills("cfg-qualities", keys, state.cfgQuality, rerender);
 
         renderSchemaList("user-settings-list", USER_SCHEMA, sData.user_settings || {}, "uset");
+        const clipModeChk = document.getElementById("uset-CLIP_MODE");
+        const clipFastRow = document.getElementById("uset-CLIP_FAST")?.closest(".set-row");
+        if (clipModeChk && clipFastRow) {
+          clipFastRow.style.paddingLeft = "14px";
+          clipFastRow.style.borderLeft = "2px solid var(--accent)";
+          const syncClipFast = () => {
+            clipFastRow.classList.toggle("hidden", !clipModeChk.checked);
+          };
+          syncClipFast();
+          clipModeChk.addEventListener("change", syncClipFast);
+        }
         const uList = document.getElementById("user-settings-list");
         const upDet = document.createElement("details");
         upDet.style.marginTop = "12px";
