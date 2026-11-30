@@ -6,6 +6,7 @@ from contextlib import suppress
 from secrets import token_hex
 from subprocess import run as sp_run
 from yt_dlp import YoutubeDL, DownloadError
+from yt_dlp.utils import download_range_func
 
 from .... import task_dict_lock, task_dict
 from ....core.config_manager import BinConfig
@@ -154,7 +155,12 @@ class YoutubeDLHelper:
         async_to_sync(self._listener.on_download_error, error)
 
     def _extract_meta_data(self):
-        with YoutubeDL(self.opts) as ydl:
+        meta_opts = {
+            k: v
+            for k, v in self.opts.items()
+            if k not in ("download_ranges", "force_keyframes_at_cuts")
+        }
+        with YoutubeDL(meta_opts) as ydl:
             try:
                 result = ydl.extract_info(self._listener.link, download=False)
                 if result is None:
@@ -493,7 +499,15 @@ class YoutubeDLHelper:
                     self.opts[key].append(value)
             elif key == "download_ranges":
                 if isinstance(value, list):
-                    self.opts[key] = lambda info, ytdl: value
+                    ranges = [
+                        (float(r["start_time"]), float(r["end_time"]))
+                        for r in value
+                        if isinstance(r, dict)
+                        and "start_time" in r
+                        and "end_time" in r
+                    ]
+                    if ranges:
+                        self.opts[key] = download_range_func(None, ranges)
             else:
                 if key == "writethumbnail" and value is True:
                     self.keep_thumb = True
