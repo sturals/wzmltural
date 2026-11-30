@@ -2482,8 +2482,16 @@
                 function open() {
                     host.classList.add("open");
                     btn.setAttribute("aria-expanded", "true");
-                    host.classList.toggle("down",
-                        host.getBoundingClientRect().top < 300);
+                    var bRect = host.getBoundingClientRect();
+                    host.classList.toggle("down", bRect.top < 300);
+                    var vw = window.innerWidth || document.documentElement.clientWidth || 360;
+                    var pRect = panel.getBoundingClientRect();
+                    var useRight = Boolean(alignRight);
+                    if (useRight && bRect.right - pRect.width < 12) useRight = false;
+                    if (!useRight && bRect.left + pRect.width > vw - 12 && bRect.right - pRect.width >= 12) {
+                        useRight = true;
+                    }
+                    host.classList.toggle("right", useRight);
                     document.addEventListener("pointerdown", away, true);
                     document.addEventListener("keydown", esc, true);
                 }
