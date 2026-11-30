@@ -384,6 +384,14 @@ class YoutubeDLHelper:
         if options:
             self._set_options(options)
 
+        if self._listener.user_dict.get("SUBS_MODE", False):
+            try:
+                from yt_dlp.networking.impersonate import ImpersonateTarget
+
+                self.opts["impersonate"] = ImpersonateTarget.from_str("chrome")
+            except Exception:
+                pass
+
         self.opts["format"] = qual
 
         await sync_to_async(self._extract_meta_data, pre_info)
