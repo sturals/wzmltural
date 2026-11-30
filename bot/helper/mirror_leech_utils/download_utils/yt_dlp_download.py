@@ -155,7 +155,7 @@ class YoutubeDLHelper:
         self._listener.is_cancelled = True
         async_to_sync(self._listener.on_download_error, error)
 
-    def _extract_meta_data(self):
+    def _extract_meta_data(self, pre_info=None):
         meta_opts = {
             k: v
             for k, v in self.opts.items()
@@ -163,7 +163,10 @@ class YoutubeDLHelper:
         }
         with YoutubeDL(meta_opts) as ydl:
             try:
-                result = ydl.extract_info(self._listener.link, download=False)
+                if isinstance(pre_info, dict) and "entries" not in pre_info:
+                    result = pre_info
+                else:
+                    result = ydl.extract_info(self._listener.link, download=False)
                 if result is None:
                     raise ValueError("Info result is None")
             except Exception as e:
@@ -338,7 +341,7 @@ class YoutubeDLHelper:
         except Exception as e:
             LOGGER.warning(f"iOS mp4 normalize skipped: {e}")
 
-    async def add_download(self, path, qual, playlist, options):
+    async def add_download(self, path, qual, playlist, options, pre_info=None):
         if playlist:
             self.opts["ignoreerrors"] = True
             self.is_playlist = True
@@ -383,7 +386,7 @@ class YoutubeDLHelper:
 
         self.opts["format"] = qual
 
-        await sync_to_async(self._extract_meta_data)
+        await sync_to_async(self._extract_meta_data, pre_info)
         if self._listener.is_cancelled:
             return
 

@@ -158,6 +158,7 @@ def _build_ytdl_format(
         opt["writeautomaticsub"] = True
         opt["subtitleslangs"] = subs_langs
         opt.setdefault("sleep_interval_subtitles", 5)
+        opt.setdefault("sleep_interval_requests", 1)
         opt.setdefault("subtitlesformat", "srt/vtt/best")
         if embed_subs and preset_key != "audio":
             opt["embedsubtitles"] = True
@@ -499,6 +500,7 @@ async def launch_smart_ytdl(
             opt["writeautomaticsub"] = True
             opt["subtitleslangs"] = subs_langs
             opt.setdefault("sleep_interval_subtitles", 5)
+            opt.setdefault("sleep_interval_requests", 1)
             opt.setdefault("subtitlesformat", "srt/vtt/best")
             if embed_subs:
                 opt["embedsubtitles"] = True
@@ -552,7 +554,11 @@ async def launch_smart_ytdl(
         pass
 
     ydl = YoutubeDLHelper(task)
-    bot_loop.create_task(ydl.add_download(path, qual, playlist, opt))
+    bot_loop.create_task(
+        ydl.add_download(
+            path, qual, playlist, opt, pre_info=None if playlist else info
+        )
+    )
     SMART_SESSIONS.pop(sid, None)
     return True, "ok"
 
