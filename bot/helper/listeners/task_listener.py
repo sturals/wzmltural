@@ -608,7 +608,7 @@ class TaskListener(TaskConfig):
                 msg += f"〶 <b><u>{'Список файлов:' if is_ru else 'Files List :'}</u></b>\n"
                 fmsg = ""
                 for index, (link, name) in enumerate(files.items(), start=1):
-                    fmsg += f"{index}. <a href='{link}'>{name}</a>"
+                    fmsg += f"{index}. {escape(str(name))}"
                     if Config.MEDIA_STORE and (
                         self.is_super_chat or Config.LEECH_LOG_CHAT
                     ):

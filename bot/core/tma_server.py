@@ -272,6 +272,7 @@ _USER_BOOL_KEYS = frozenset(
         "USER_TOKENS",
         "USE_DEFAULT_COOKIE",
         "IOS_H264",
+        "STREAM_LINKS",
     }
 )
 _USER_STR_KEYS = frozenset(

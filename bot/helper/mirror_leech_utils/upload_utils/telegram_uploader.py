@@ -1,4 +1,5 @@
 from asyncio import ensure_future, gather, sleep
+from html import escape
 from logging import getLogger
 from os import path as ospath, walk
 from re import match as re_match, sub as re_sub
@@ -7,7 +8,7 @@ from time import time
 from aioshutil import rmtree
 from natsort import natsorted
 from pyrogram import StopTransmission
-from pyrogram.enums import ChatType
+from pyrogram.enums import ButtonStyle, ChatType
 from pyrogram.errors import FloodWait, RPCError
 
 try:
@@ -33,6 +34,7 @@ from ....core.tg_client import TgClient
 from ...ext_utils.bot_utils import sync_to_async
 from ...ext_utils.db_handler import database
 from ...ext_utils.files_utils import get_base_name, is_archive
+from ...telegram_helper.button_build import ButtonMaker
 from ...ext_utils.status_utils import get_readable_file_size, get_readable_time
 
 from ...ext_utils.media_utils import get_md5_hash, get_media_info
@@ -447,6 +449,61 @@ class TelegramUploader:
                     )
                 except Exception as he:
                     LOGGER.warning(f"Leech history save error: {he}")
+                if (
+                    self._listener.user_dict.get("STREAM_LINKS", False)
+                    and Config.LEECH_LOG_CHAT
+                    and Config.BASE_URL
+                    and not Config.DISABLE_STREAM
+                    and (TgClient.stream_bots or TgClient.helper_bots)
+                ):
+                    try:
+                        from ....modules.stream import gen_stream_link
+
+                        log_chat_id = int(str(Config.LEECH_LOG_CHAT).strip())
+                        u = getattr(self._listener.message, "from_user", None)
+                        uname = (
+                            f"@{u.username}"
+                            if u and u.username
+                            else (u.first_name if u and u.first_name else "User")
+                        )
+                        who_line = (
+                            f"👤 <b>Скачал:</b> {escape(uname)} "
+                            f"(<code>{self._listener.user_id}</code>)"
+                        )
+                        raw_cap = getattr(sent, "caption", None)
+                        base_cap = (
+                            raw_cap.html
+                            if raw_cap and getattr(raw_cap, "html", None)
+                            else escape(str(raw_cap or file_))
+                        )
+                        max_base = max(0, 1020 - len(who_line) - 2)
+                        if len(base_cap) > max_base:
+                            base_cap = base_cap[:max_base] + "…"
+                        log_cap = f"{base_cap}\n\n{who_line}"
+                        copied = await TgClient.bot.copy_message(
+                            chat_id=log_chat_id,
+                            from_chat_id=sent.chat.id,
+                            message_id=sent.id,
+                            caption=log_cap,
+                        )
+                        slinks = await gen_stream_link(log_chat_id, copied.id)
+                        if slinks:
+                            is_ru = (
+                                self._listener.user_dict.get("LANG") or "ru"
+                            ) == "ru"
+                            s_btns = ButtonMaker()
+                            s_btns.url_button(
+                                "🎬 Стрим" if is_ru else "🎬 Stream",
+                                slinks[0],
+                                style=ButtonStyle.PRIMARY,
+                            )
+                            s_btns.url_button(
+                                "⬇️ Скачать" if is_ru else "⬇️ Download",
+                                slinks[1],
+                            )
+                            await sent.edit_reply_markup(s_btns.build_menu(2))
+                    except Exception as se:
+                        LOGGER.warning(f"Stream buttons attach error: {se}")
                 if self._listener.is_super_chat or self._listener.up_dest:
                     if not self._is_private:
                         entry = self._upload_seq[seq_idx]

@@ -606,7 +606,7 @@ class TaskConfig:
             if self.hybrid_leech:
                 self.transmission_mode = "both"
 
-            self.up_dest = Config.LEECH_LOG_CHAT
+            self.up_dest = ""
             if self.dump_dest:
                 self.up_dest = await self.resolve_dump_dest(self.dump_dest)
                 if self.is_cancelled:
