@@ -123,8 +123,17 @@ class YtSelection:
         else:
             format_dict = result.get("formats")
             if format_dict is not None:
+                has_direct_video = any(
+                    it.get("height")
+                    and "m3u8" not in (it.get("protocol") or "").lower()
+                    and (it.get("filesize") or it.get("filesize_approx"))
+                    for it in format_dict
+                )
                 for item in format_dict:
                     if item.get("tbr"):
+                        proto = (item.get("protocol") or "").lower()
+                        if has_direct_video and item.get("height") and "m3u8" in proto:
+                            continue
                         format_id = item["format_id"]
 
                         if item.get("filesize"):
@@ -145,7 +154,12 @@ class YtSelection:
                         elif item.get("height"):
                             height = item["height"]
                             ext = item["ext"]
-                            fps = item["fps"] if item.get("fps") else ""
+                            raw_fps = item.get("fps")
+                            fps = (
+                                int(raw_fps)
+                                if raw_fps and float(raw_fps).is_integer()
+                                else (raw_fps or "")
+                            )
                             b_name = f"{height}p{fps}-{ext}"
                             ba_ext = (
                                 "[ext=m4a]" if self._is_m4a and ext == "mp4" else ""
