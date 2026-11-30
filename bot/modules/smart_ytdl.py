@@ -313,6 +313,7 @@ def serialize_session_for_tma(sid: str) -> dict | None:
         "clip_mode": bool(u_dict.get("CLIP_MODE", False)),
         "clip_start": sess.get("clip_start") or "",
         "clip_end": sess.get("clip_end") or "",
+        "subs_mode": bool(u_dict.get("SUBS_MODE", False)),
     }
 
 

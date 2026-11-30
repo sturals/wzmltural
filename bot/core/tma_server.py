@@ -283,6 +283,7 @@ _USER_BOOL_KEYS = frozenset(
         "DELETE_LINKS",
         "CLIP_MODE",
         "CLIP_FAST",
+        "SUBS_MODE",
     }
 )
 _USER_STR_KEYS = frozenset(

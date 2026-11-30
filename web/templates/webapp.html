@@ -518,13 +518,17 @@
       <select id="audio-select"></select>
     </div>
 
-    <div class="card" id="subs-card">
-      <div class="section-label" data-i18n="subtitles"></div>
-      <div id="subs-pills" class="pills"></div>
-      <label class="row-check">
-        <input type="checkbox" id="embed-subs" />
-        <span data-i18n="embed_subs"></span>
-      </label>
+    <div class="card hidden" id="subs-card">
+      <details id="subs-details">
+        <summary id="subs-summary" style="cursor:pointer; font-size:13px; font-weight:600; color:var(--text);">
+          💬 <span data-i18n="subtitles"></span>
+        </summary>
+        <div id="subs-pills" class="pills" style="margin-top:10px; max-height:180px; overflow-y:auto;"></div>
+        <label class="row-check">
+          <input type="checkbox" id="embed-subs" />
+          <span data-i18n="embed_subs"></span>
+        </label>
+      </details>
     </div>
 
     <div class="card hidden" id="cloud-card">
@@ -1341,9 +1345,15 @@
 
         const subsBox = document.getElementById("subs-pills");
         subsBox.innerHTML = "";
-        if (!data.subtitles || data.subtitles.length === 0) {
+        if (!data.subs_mode || !data.subtitles || data.subtitles.length === 0) {
           document.getElementById("subs-card").classList.add("hidden");
         } else {
+          document.getElementById("subs-card").classList.remove("hidden");
+          const sum = document.getElementById("subs-summary");
+          if (sum) {
+            const lbl = state.lang === "ru" ? "Субтитры" : "Subtitles";
+            sum.textContent = `💬 ${lbl} (${data.subtitles.length}) ▾`;
+          }
           data.subtitles.forEach((s) => {
             const p = document.createElement("button");
             p.className = "pill";
@@ -1372,6 +1382,7 @@
       { key: "DELETE_LINKS", type: "bool", ru_t: "Удалять мои ссылки/команды", en_t: "Delete My Links / Commands", ru_d: "Автоматически удалять ваше сообщение со ссылкой после завершения задачи.", en_d: "Auto-delete your link/command message after the task finishes." },
       { key: "CLIP_MODE", type: "bool", ru_t: "Обрезка видео по таймкодам (От / До)", en_t: "Video Clipping (From / To)", ru_d: "Добавляет поля От и До в окне скачивания и распознаёт таймкоды в чате (напр. ссылка 01:15-02:40).", en_d: "Adds From/To fields in download view and timecode parsing in chat (e.g. url 01:15-02:40)." },
       { key: "CLIP_FAST", type: "bool", ru_t: "↳ Быстрая вырезка (до ±10 сек)", en_t: "↳ Fast Clipping (±10s accuracy)", ru_d: "Вырезает в разы быстрее без перекодировки, но начало/конец могут смещаться до 10 секунд.", en_d: "Cuts much faster without re-encoding, but start/end may shift up to 10s." },
+      { key: "SUBS_MODE", type: "bool", ru_t: "Субтитры к видео (работает нестабильно)", en_t: "Video Subtitles (experimental)", ru_d: "Включает выбор и встраивание субтитров. На YouTube с сервера часто блокируется (429) и может не скачаться.", en_d: "Enables subtitle selection & embedding. Often rate-limited (429) by YouTube on VPS." },
       { key: "MEDIA_GROUP", type: "bool", ru_t: "Группировать в альбом", en_t: "Media Group", ru_d: "Объединять несколько файлов из одной задачи в единый альбом Telegram.", en_d: "Group multiple uploaded files into a Telegram album." },
       { key: "EQUAL_SPLITS", type: "bool", ru_t: "Равные части при нарезке", en_t: "Equal Splits", ru_d: "Если файл больше лимита Telegram, делить его на равные части.", en_d: "Split oversized files into equal-sized parts." },
       { key: "LEECH_SPLIT_SIZE", type: "number", ru_t: "Лимит части (в байтах)", en_t: "Leech Split Size (bytes)", ru_d: "Макс. размер одной части для Telegram (0 = автоматически 2 ГБ / 4 ГБ).", en_d: "Max part size in bytes for Telegram (0 = auto 2GB/4GB)." },
