@@ -924,6 +924,11 @@ async def handle_vps_files_delete(request: web.Request):
                         os_remove(full)
                     except Exception:
                         pass
+        for item in await database.pop_vps_link_msgs(all_items=True):
+            try:
+                await TgClient.bot.delete_messages(item["chat_id"], item["msg_id"])
+            except Exception:
+                pass
         return web.json_response({"ok": True})
 
     subpath = str(body.get("path") or "").strip().strip("/")
@@ -935,10 +940,17 @@ async def handle_vps_files_delete(request: web.Request):
         return web.json_response({"error": "Invalid path"}, status=400)
     if not ospath.exists(target):
         return web.json_response({"error": "Not found"}, status=404)
+    base_root = ospath.realpath(_VPS_FILES_ROOT)
+    rel_from_base = ospath.relpath(target, base_root).replace("\\", "/").strip("/")
     if ospath.isdir(target):
         rmtree(target, ignore_errors=True)
     else:
         os_remove(target)
+    for item in await database.pop_vps_link_msgs(rel_path=rel_from_base):
+        try:
+            await TgClient.bot.delete_messages(item["chat_id"], item["msg_id"])
+        except Exception:
+            pass
     return web.json_response({"ok": True})
 
 

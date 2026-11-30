@@ -736,13 +736,25 @@ class TaskListener(TaskConfig):
                 group_msg += multi_link_msg + "\n"
                 msg += multi_link_msg + "\n"
 
+            sent_link_msgs = []
             if self.bot_pm and self.is_super_chat:
-                await send_message(self.user_id, msg, button)
+                m_pm = await send_message(self.user_id, msg, button)
+                if getattr(m_pm, "id", None):
+                    sent_link_msgs.append((m_pm.chat.id, m_pm.id))
 
             if hasattr(Config, "MIRROR_LOG_ID") and Config.MIRROR_LOG_ID:
-                await send_message(Config.MIRROR_LOG_ID, msg, button)
+                m_log = await send_message(Config.MIRROR_LOG_ID, msg, button)
+                if getattr(m_log, "id", None):
+                    sent_link_msgs.append((m_log.chat.id, m_log.id))
 
-            await send_message(self.message, group_msg, button)
+            m_main = await send_message(self.message, group_msg, button)
+            if getattr(m_main, "id", None):
+                sent_link_msgs.append((m_main.chat.id, m_main.id))
+
+            if rclone_path and sent_link_msgs:
+                await database.add_vps_link_msgs(
+                    self.user_id, rclone_path, self.name, sent_link_msgs
+                )
         if self.seed:
             await clean_target(self.up_dir)
             async with queue_dict_lock:

@@ -554,5 +554,64 @@ class DbManager:
             LOGGER.warning(f"delete_leech_history error: {e}")
             return None
 
+    async def add_vps_link_msgs(
+        self, user_id: int, rclone_path: str, file_name: str, msgs: list[tuple[int, int]]
+    ):
+        if self._return or not msgs:
+            return
+        try:
+            rel_path = (
+                rclone_path.split(":", 1)[1].strip("/")
+                if ":" in rclone_path
+                else rclone_path.strip("/")
+            )
+            await self.db.vps_link_msgs[_part()].insert_one(
+                {
+                    "_id": _new_uuid(),
+                    "user_id": int(user_id),
+                    "rclone_path": str(rclone_path),
+                    "rel_path": rel_path,
+                    "file_name": str(file_name),
+                    "msgs": [
+                        {"chat_id": int(c), "msg_id": int(m)} for c, m in msgs
+                    ],
+                    "created_at": time(),
+                }
+            )
+        except PyMongoError as e:
+            LOGGER.warning(f"add_vps_link_msgs error: {e}")
+
+    async def pop_vps_link_msgs(self, rel_path: str = "", all_items: bool = False):
+        if self._return:
+            return []
+        try:
+            col = self.db.vps_link_msgs[_part()]
+            if all_items:
+                docs = [doc async for doc in col.find({})]
+                if docs:
+                    await col.delete_many({})
+            else:
+                rel = (rel_path or "").strip("/")
+                if not rel:
+                    return []
+                from re import escape as re_escape
+
+                filt = {
+                    "$or": [
+                        {"rel_path": rel},
+                        {"rel_path": {"$regex": f"^{re_escape(rel)}/"}},
+                    ]
+                }
+                docs = [doc async for doc in col.find(filt)]
+                if docs:
+                    await col.delete_many({"_id": {"$in": [d["_id"] for d in docs]}})
+            result = []
+            for d in docs:
+                result.extend(d.get("msgs") or [])
+            return result
+        except PyMongoError as e:
+            LOGGER.warning(f"pop_vps_link_msgs error: {e}")
+            return []
+
 
 database = DbManager()
