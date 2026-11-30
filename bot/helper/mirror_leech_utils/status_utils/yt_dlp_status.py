@@ -23,6 +23,8 @@ class YtDlpStatus:
         return get_readable_file_size(self._obj.size)
 
     def status(self):
+        if getattr(self._obj, "is_clipping", False):
+            return MirrorStatus.STATUS_CLIP
         return MirrorStatus.STATUS_DOWNLOAD
 
     def name(self):

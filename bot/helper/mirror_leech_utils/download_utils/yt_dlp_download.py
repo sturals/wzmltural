@@ -70,6 +70,7 @@ class YoutubeDLHelper:
         self.is_playlist = False
         self.keep_thumb = False
         self.playlist_count = 0
+        self.is_clipping = False
         self.opts = {
             "progress_hooks": [self._on_download_progress],
             "logger": MyLogger(self, self._listener),
@@ -511,6 +512,7 @@ class YoutubeDLHelper:
                     ]
                     if ranges:
                         self.opts[key] = download_range_func(None, ranges)
+                        self.is_clipping = True
             else:
                 if key == "writethumbnail" and value is True:
                     self.keep_thumb = True

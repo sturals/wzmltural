@@ -24,6 +24,7 @@ SIZE_UNITS = ["B", "KB", "MB", "GB", "TB", "PB"]
 class MirrorStatus:
     STATUS_UPLOAD = "Upload"
     STATUS_DOWNLOAD = "Download"
+    STATUS_CLIP = "Clipping (FFmpeg)"
     STATUS_CLONE = "Clone"
     STATUS_QUEUEDL = "QueueDl"
     STATUS_QUEUEUP = "QueueUp"
@@ -213,6 +214,7 @@ def get_progress_bar_string(pct):
 _RU_STATUSES = {
     "Upload": "Выгрузка",
     "Download": "Скачивание",
+    "Clipping (FFmpeg)": "Вырезка отрезка (FFmpeg)",
     "Clone": "Клонирование",
     "QueueDl": "В очереди (скач.)",
     "QueueUp": "В очереди (выгр.)",
