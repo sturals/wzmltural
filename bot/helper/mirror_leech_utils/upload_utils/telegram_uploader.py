@@ -579,7 +579,7 @@ class TelegramUploader:
                         )
                     )
                     upload_tasks.append(task)
-                    if not Config.USE_HYPER:
+                    if not Config.USE_HYPER or not self._listener.up_dest or not Config.HELPER_TOKENS:
                         await task
                     seq_idx += 1
                     if self._listener.is_cancelled:
