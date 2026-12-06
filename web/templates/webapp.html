@@ -771,6 +771,8 @@
         tor_none_files: "⬜ Снять",
         tor_apply_files: "🚀 Применить и качать",
         tor_files_btn: "📂 Файлы",
+        tor_files_loading: "⏳ Получаю список файлов торрента (метаданные)...",
+        tor_files_empty: "Список файлов пока не получен. Нажмите «📂 Файлы» через пару секунд.",
         search_tor_title: "🔎 Поиск торрентов по трекерам",
         search_tor_ph: "Введите название фильма, сериала или игры...",
         searching: "Ищу по трекерам...",
@@ -858,6 +860,8 @@
         tor_none_files: "⬜ None",
         tor_apply_files: "🚀 Apply & Download",
         tor_files_btn: "📂 Files",
+        tor_files_loading: "⏳ Fetching torrent file list (metadata)...",
+        tor_files_empty: "File list is not ready yet. Click «📂 Files» in a few seconds.",
         search_tor_title: "🔎 Search Torrents",
         search_tor_ph: "Enter movie, series, or game title...",
         searching: "Searching trackers...",
@@ -2288,7 +2292,7 @@
         showToast(t("started"));
         if (selectFiles && res.gid) {
           document.getElementById("tab-tor-btn").classList.add("hidden");
-          switchTab(initialTab === "files" ? "files" : "queue");
+          switchTab("queue");
           openTorFiles(res.gid);
         } else if (tg) {
           setTimeout(() => tg.close(), 450);
@@ -2300,17 +2304,37 @@
       }
     }
 
-    async function openTorFiles(gid) {
+    async function openTorFiles(gid, attempt = 0) {
+      if (attempt > 0 && (state.torFilesGid !== gid || document.getElementById("tor-files-panel").classList.contains("hidden"))) {
+        return;
+      }
       state.torFilesGid = gid;
       const panel = document.getElementById("tor-files-panel");
       const list = document.getElementById("tor-files-list");
       panel.classList.remove("hidden");
-      list.innerHTML = `<div class="dir-item">${t("dirs_loading")}</div>`;
+      if (attempt === 0) {
+        list.innerHTML = `<div class="dir-item">${t("tor_files_loading")}</div>`;
+      }
       try {
         const data = await api(`/api/tma/torrent/files?gid=${encodeURIComponent(gid)}`);
-        state.torFilesData = data.files || [];
+        if (state.torFilesGid !== gid) return;
+        const files = data.files || [];
+        if (!files.length) {
+          if (attempt < 20) {
+            list.innerHTML = `<div class="dir-item">${t("tor_files_loading")}</div>`;
+            setTimeout(() => openTorFiles(gid, attempt + 1), 1500);
+          } else {
+            list.innerHTML = `<div class="dir-item">${t("tor_files_empty")}</div>`;
+          }
+          return;
+        }
+        state.torFilesData = files;
         renderTorFilesList();
       } catch (e) {
+        if (attempt < 5 && state.torFilesGid === gid) {
+          setTimeout(() => openTorFiles(gid, attempt + 1), 1500);
+          return;
+        }
         list.innerHTML = `<div class="dir-item">${e.message}</div>`;
       }
     }
@@ -2353,6 +2377,7 @@
     }
 
     function closeTorFiles() {
+      state.torFilesGid = "";
       document.getElementById("tor-files-panel").classList.add("hidden");
     }
 
