@@ -191,6 +191,121 @@ async def _resume_tasks(notifier_dict):
                     LOGGER.error(f"Resume: failed for '{command}' in {cid}: {e}")
 
 
+async def execute_restart(chat_id: int, mode: str = "hard", reply_to=None):
+    intervals["stopAll"] = True
+    if mode == "soft":
+        if reply_to is not None:
+            restart_msg = await send_message(reply_to, "<i>Reloading...</i>")
+        else:
+            restart_msg = await TgClient.bot.send_message(
+                chat_id=chat_id, text="<i>Reloading...</i>"
+            )
+        await _runtime_reload()
+        intervals["stopAll"] = False
+        try:
+            await TgClient.bot.edit_message_text(
+                chat_id=restart_msg.chat.id,
+                message_id=restart_msg.id,
+                text=_restart_header(datetime.now(timezone(Config.TIMEZONE))),
+                link_preview_options=LinkPreviewOptions(is_disabled=True),
+            )
+        except Exception as e:
+            LOGGER.error(e)
+        return
+
+    if reply_to is not None:
+        restart_message = await send_message(reply_to, "<i>Updating & Restarting...</i>")
+    else:
+        restart_message = await TgClient.bot.send_message(
+            chat_id=chat_id, text="<i>Updating & Restarting...</i>"
+        )
+
+    if qb := intervals["qb"]:
+        qb.cancel()
+    if jd := intervals["jd"]:
+        jd.cancel()
+    if nzb := intervals["nzb"]:
+        nzb.cancel()
+    if st := intervals["status"]:
+        for intvl in list(st.values()):
+            intvl.cancel()
+
+    if scheduler.running:
+        scheduler.shutdown(wait=False)
+
+    await mega_cleanup()
+
+    sabnzbd_task = None
+    jd_task = None
+    if not Config.DISABLE_NZB and sabnzbd_client.LOGGED_IN:
+        sabnzbd_task = gather(
+            sabnzbd_client.pause_all(),
+            sabnzbd_client.delete_job("all", True),
+            sabnzbd_client.purge_all(True),
+            sabnzbd_client.delete_history("all", delete_files=True),
+        )
+    if not Config.DISABLE_JD and jdownloader.is_connected:
+        jd_task = gather(
+            jdownloader.device.downloadcontroller.stop_downloads(),
+            jdownloader.device.linkgrabber.clear_list(),
+            jdownloader.device.downloads.cleanup(
+                "DELETE_ALL",
+                "REMOVE_LINKS_AND_DELETE_FILES",
+                "ALL",
+            ),
+        )
+
+    try:
+        await TorrentManager.remove_all()
+    except Exception:
+        pass
+    await TorrentManager.close_all()
+
+    if sabnzbd_task is not None:
+        try:
+            await sabnzbd_task
+        except Exception:
+            pass
+        try:
+            await sabnzbd_client.close()
+        except Exception:
+            pass
+    if jd_task is not None:
+        try:
+            await jd_task
+        except Exception:
+            pass
+        try:
+            await jdownloader.close()
+        except Exception:
+            pass
+
+    await TgClient.stop()
+
+    THREAD_POOL.shutdown(wait=False)
+
+    await cmd_exec(
+        [
+            "pkill",
+            "-9",
+            "-f",
+            f"gunicorn|{BinConfig.ARIA2_NAME}|{BinConfig.QBIT_NAME}|{BinConfig.FFMPEG_NAME}|{BinConfig.RCLONE_NAME}|java|{BinConfig.SABNZBD_NAME}|7z|split",
+        ]
+    )
+
+    await cmd_exec(["python3", "update.py"])
+
+    try:
+        async with aiopen(".restartmsg", "w") as f:
+            await f.write(f"{restart_message.chat.id}\n{restart_message.id}\n")
+    except Exception:
+        pass
+
+    get_event_loop().create_task(_background_cleanup())
+
+    osexecl(executable, executable, "-m", "bot")
+
+
 @new_task
 async def confirm_restart(_, query):
     await query.answer()
@@ -199,107 +314,7 @@ async def confirm_restart(_, query):
     reply_to = message.reply_to_message
     await delete_message(message)
     if data[1] == "confirm":
-        intervals["stopAll"] = True
-        if data[2] == "soft":
-            restart_msg = await send_message(reply_to, "<i>Reloading...</i>")
-            await _runtime_reload()
-            intervals["stopAll"] = False
-            try:
-                await TgClient.bot.edit_message_text(
-                    chat_id=restart_msg.chat.id,
-                    message_id=restart_msg.id,
-                    text=_restart_header(datetime.now(timezone(Config.TIMEZONE))),
-                    link_preview_options=LinkPreviewOptions(is_disabled=True),
-                )
-            except Exception as e:
-                LOGGER.error(e)
-        else:
-            restart_message = await send_message(reply_to, "<i>Restarting...</i>")
-
-            if qb := intervals["qb"]:
-                qb.cancel()
-            if jd := intervals["jd"]:
-                jd.cancel()
-            if nzb := intervals["nzb"]:
-                nzb.cancel()
-            if st := intervals["status"]:
-                for intvl in list(st.values()):
-                    intvl.cancel()
-
-            if scheduler.running:
-                scheduler.shutdown(wait=False)
-
-            await mega_cleanup()
-
-            sabnzbd_task = None
-            jd_task = None
-            if not Config.DISABLE_NZB and sabnzbd_client.LOGGED_IN:
-                sabnzbd_task = gather(
-                    sabnzbd_client.pause_all(),
-                    sabnzbd_client.delete_job("all", True),
-                    sabnzbd_client.purge_all(True),
-                    sabnzbd_client.delete_history("all", delete_files=True),
-                )
-            if not Config.DISABLE_JD and jdownloader.is_connected:
-                jd_task = gather(
-                    jdownloader.device.downloadcontroller.stop_downloads(),
-                    jdownloader.device.linkgrabber.clear_list(),
-                    jdownloader.device.downloads.cleanup(
-                        "DELETE_ALL",
-                        "REMOVE_LINKS_AND_DELETE_FILES",
-                        "ALL",
-                    ),
-                )
-
-            try:
-                await TorrentManager.remove_all()
-            except Exception:
-                pass
-            await TorrentManager.close_all()
-
-            if sabnzbd_task is not None:
-                try:
-                    await sabnzbd_task
-                except Exception:
-                    pass
-                try:
-                    await sabnzbd_client.close()
-                except Exception:
-                    pass
-            if jd_task is not None:
-                try:
-                    await jd_task
-                except Exception:
-                    pass
-                try:
-                    await jdownloader.close()
-                except Exception:
-                    pass
-
-            await TgClient.stop()
-
-            THREAD_POOL.shutdown(wait=False)
-
-            await cmd_exec(
-                [
-                    "pkill",
-                    "-9",
-                    "-f",
-                    f"gunicorn|{BinConfig.ARIA2_NAME}|{BinConfig.QBIT_NAME}|{BinConfig.FFMPEG_NAME}|{BinConfig.RCLONE_NAME}|java|{BinConfig.SABNZBD_NAME}|7z|split",
-                ]
-            )
-
-            await cmd_exec(["python3", "update.py"])
-
-            try:
-                async with aiopen(".restartmsg", "w") as f:
-                    await f.write(f"{restart_message.chat.id}\n{restart_message.id}\n")
-            except Exception:
-                pass
-
-            get_event_loop().create_task(_background_cleanup())
-
-            osexecl(executable, executable, "-m", "bot")
+        await execute_restart(reply_to.chat.id, mode=data[2], reply_to=reply_to)
     else:
         await delete_message(message, reply_to)
 

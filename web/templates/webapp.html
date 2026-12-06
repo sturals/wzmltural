@@ -714,6 +714,14 @@
     </div>
 
     <div id="cfg-sub-bot" class="hidden">
+      <div class="card">
+        <div class="section-label" data-i18n="bot_update_title"></div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn" style="flex:1; min-width:170px;" onclick="restartBotFromTma('hard')" data-i18n="bot_update_hard"></button>
+          <button class="btn btn-outline" style="flex:1; min-width:170px;" onclick="restartBotFromTma('soft')" data-i18n="bot_update_soft"></button>
+        </div>
+        <div class="muted" style="font-size:11px; margin-top:8px; line-height:1.35;" data-i18n="bot_update_hint"></div>
+      </div>
       <div class="card" id="users-overview-card"></div>
       <div class="card" id="bot-settings-list"></div>
       <button class="btn" onclick="saveBotSettings()" data-i18n="save_bot_cfg"></button>
@@ -783,6 +791,13 @@
         vps_confirm_clear: "Удалить ВСЕ файлы из /srv/vps_files?",
         save_user_cfg: "💾 Сохранить личные настройки",
         save_bot_cfg: "💾 Сохранить настройки бота",
+        bot_update_title: "🔄 Обновление кода с Git и перезапуск",
+        bot_update_hard: "🔄 Обновить и перезапустить",
+        bot_update_soft: "⚡ Мягкое обновление",
+        bot_update_hint: "Подтягивает коммиты из UPSTREAM_REPO (update.py) и перезапускает бота. docker compose up -d --build на VPS нужен только при изменении Dockerfile или requirements.txt.",
+        bot_update_confirm_hard: "Обновить код с Git и полностью перезапустить бота? Активные задачи будут остановлены.",
+        bot_update_confirm_soft: "Обновить код с Git и перезагрузить модули без остановки активных задач?",
+        bot_update_started: "✅ Обновление запущено! Смотри статус в чате с ботом.",
         settings_saved: "✅ Настройки сохранены в базу",
         save_to: "Куда сохранить",
         mode_tg: "📥 В Telegram",
@@ -863,6 +878,13 @@
         vps_confirm_clear: "Delete ALL files in /srv/vps_files?",
         save_user_cfg: "💾 Save User Settings",
         save_bot_cfg: "💾 Save Bot Settings",
+        bot_update_title: "🔄 Git Update & Restart",
+        bot_update_hard: "🔄 Update & Restart",
+        bot_update_soft: "⚡ Soft Reload",
+        bot_update_hint: "Pulls latest commits from UPSTREAM_REPO (update.py) and restarts the bot. docker compose up -d --build on VPS is only needed if Dockerfile or requirements.txt changed.",
+        bot_update_confirm_hard: "Pull updates from Git and fully restart the bot? Active tasks will be stopped.",
+        bot_update_confirm_soft: "Pull updates from Git and soft-reload modules without stopping active tasks?",
+        bot_update_started: "✅ Update started! Check bot chat for status.",
         settings_saved: "✅ Settings saved to DB",
         save_to: "Destination",
         mode_tg: "📥 To Telegram",
@@ -2013,6 +2035,20 @@
           body: JSON.stringify({ values: collectSchemaValues(BOT_SCHEMA, "bset") }),
         });
         showToast(t("settings_saved"));
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function restartBotFromTma(mode) {
+      const msg = mode === "soft" ? t("bot_update_confirm_soft") : t("bot_update_confirm_hard");
+      if (!confirm(msg)) return;
+      try {
+        await api("/api/tma/bot/restart", {
+          method: "POST",
+          body: JSON.stringify({ mode }),
+        });
+        showToast(t("bot_update_started"));
       } catch (e) {
         showToast(e.message);
       }

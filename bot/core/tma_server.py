@@ -1166,6 +1166,24 @@ async def handle_user_mention(request: web.Request):
     return web.json_response({"ok": True})
 
 
+async def handle_bot_restart(request: web.Request):
+    body = await request.json()
+    uid = int(body.get("uid") or 0)
+    if uid != Config.OWNER_ID:
+        return web.json_response({"error": "Owner only"}, status=403)
+    mode = "soft" if body.get("mode") == "soft" else "hard"
+
+    async def _delayed_restart():
+        from asyncio import sleep
+        from ..modules.restart import execute_restart
+
+        await sleep(0.4)
+        await execute_restart(uid, mode=mode)
+
+    bot_loop.create_task(_delayed_restart())
+    return web.json_response({"ok": True, "mode": mode})
+
+
 async def start_tma_server():
     global _runner
     if _runner is not None:
@@ -1197,6 +1215,7 @@ async def start_tma_server():
     app.router.add_post("/internal/tg_files/delete", handle_tg_files_delete)
     app.router.add_post("/internal/command", handle_run_command)
     app.router.add_post("/internal/user_mention", handle_user_mention)
+    app.router.add_post("/internal/bot/restart", handle_bot_restart)
 
     _runner = web.AppRunner(app)
     await _runner.setup()

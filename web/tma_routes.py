@@ -304,3 +304,11 @@ async def tma_user_mention(request: Request):
     body = await request.json()
     body["uid"] = uid
     return await _proxy_bot("POST", "/internal/user_mention", json_body=body)
+
+
+@router.post("/api/tma/bot/restart")
+async def tma_bot_restart(request: Request):
+    uid = _require_uid(request)
+    body = await request.json()
+    body["uid"] = uid
+    return await _proxy_bot("POST", "/internal/bot/restart", json_body=body)
