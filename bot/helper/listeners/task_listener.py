@@ -109,7 +109,19 @@ class TaskListener(TaskConfig):
                 "username": getattr(self.user, "username", "") or "",
                 "name": getattr(self.user, "full_name", "") or "",
             }
-        act["total"] += 1
+        act["total"] = (
+            max(
+                int(act.get("total", 0)),
+                int(user_data.get(self.user_id, {}).get("TOTAL_TASKS", 0) or 0),
+            )
+            + 1
+        )
+        u_dict = user_data.setdefault(self.user_id, {})
+        u_dict["TOTAL_TASKS"] = act["total"]
+        if self.tag:
+            u_dict["LAST_TAG"] = self.tag
+        if Config.DATABASE_URL:
+            await database.update_user_data(self.user_id)
         now_ts = time()
         act["timestamps"] = [t for t in act["timestamps"] if now_ts - t < 900][-50:]
         act["timestamps"].append(now_ts)

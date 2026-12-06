@@ -362,6 +362,7 @@ async def _build_users_overview() -> list[dict]:
             or u_dict.get("AUTH")
             or u_dict.get("SUDO")
             or "maxtask" in u_dict
+            or u_dict.get("TOTAL_TASKS")
         ):
             uids.add(uid)
     if Config.OWNER_ID:
@@ -390,7 +391,7 @@ async def _build_users_overview() -> list[dict]:
         ts_list = [t for t in act.get("timestamps", []) if now_ts - t < 900]
         active = active_counts.get(uid, 0)
         recent = len(ts_list)
-        total = int(act.get("total", 0))
+        total = max(int(act.get("total", 0)), int(u_dict.get("TOTAL_TASKS", 0) or 0))
         role = (
             "owner"
             if uid == Config.OWNER_ID
@@ -402,7 +403,7 @@ async def _build_users_overview() -> list[dict]:
         )
         prof = (bot_cache.get("user_profiles") or {}).get(uid) or {}
         uname = prof.get("username") or ""
-        disp_name = prof.get("name") or act.get("tag") or f"ID {uid}"
+        disp_name = prof.get("name") or act.get("tag") or u_dict.get("LAST_TAG") or f"ID {uid}"
         profile_url = f"https://t.me/{uname}" if uname else f"tg://user?id={uid}"
         rows.append(
             {
