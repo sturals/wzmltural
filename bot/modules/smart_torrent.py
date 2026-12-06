@@ -11,7 +11,7 @@ from pyrogram.enums import ButtonStyle, ChatType
 from .. import DOWNLOAD_DIR, LOGGER, bot_loop, task_dict, task_dict_lock
 from ..core.config_manager import Config
 from ..core.tg_client import TgClient
-from ..helper.ext_utils.bot_utils import new_task
+from ..helper.ext_utils.bot_utils import get_upload_dest_info, new_task
 from ..helper.ext_utils.links_utils import is_magnet
 from ..helper.ext_utils.task_manager import pre_task_check
 from ..helper.mirror_leech_utils.download_utils.aria2_download import add_aria2_download
@@ -56,26 +56,39 @@ def _extract_magnet_name(magnet: str) -> str:
 def _tor_card_text(sess: dict) -> str:
     name = escape(sess.get("name") or "Торрент")
     kind = "🧲 Magnet" if sess.get("is_magnet") else "📄 .torrent файл"
-    return (
+    is_vps, _ = get_upload_dest_info(sess.get("user_id", 0))
+    text = (
         f"<b>{kind}</b>\n"
         f"📦 <b>Название:</b> <code>{name}</code>\n\n"
         "Выберите действие или откройте виджет для выбора файлов и опций:"
     )
+    if is_vps:
+        text += (
+            "\n\n💡 <i>Если внутри папка с несколькими файлами — включите "
+            "<b>📦 Сжать в ZIP</b> кнопкой ниже, чтобы получить одну ссылку на архив. "
+            "Иначе файлы будут доступны в разделе «☁️ Файлы на VPS».</i>"
+        )
+    return text
 
 
 def _tor_card_buttons(sess: dict):
     tsid = sess["tsid"]
+    is_vps, dest_label = get_upload_dest_info(sess.get("user_id", 0))
+    cloud_btn = f"☁️ Скачать и залить {'на' if is_vps else 'в'} {dest_label}"
+    zip_on = bool(sess.get("compress"))
+    zip_label = "📦 Сжать в ZIP: ✅ Вкл" if zip_on else "📦 Сжать в ZIP: ⬜ Выкл"
     buttons = ButtonMaker()
     buttons.data_button(
-        "📥 Скачать и прислать",
+        "📥 Скачать и прислать в Telegram",
         f"smarttor {tsid} leech",
         style=ButtonStyle.PRIMARY,
     )
     buttons.data_button(
-        "☁️ Скачать и залить",
+        cloud_btn,
         f"smarttor {tsid} mirror",
         style=ButtonStyle.SUCCESS,
     )
+    buttons.data_button(zip_label, f"smarttor {tsid} toggle_zip", "f_body")
     base_url = (Config.BASE_URL or "").strip().rstrip("/")
     if base_url.startswith("https://"):
         buttons.web_app_button(
@@ -327,8 +340,19 @@ async def smart_torrent_cb(client, query):
         await query.answer("Отменено")
         return await edit_message(query.message, "❌ Торрент отменён.")
 
+    if action == "toggle_zip":
+        sess["compress"] = not bool(sess.get("compress"))
+        await query.answer(
+            "📦 ZIP: Включено" if sess["compress"] else "📦 ZIP: Выключено"
+        )
+        return await edit_message(
+            query.message, _tor_card_text(sess), _tor_card_buttons(sess)
+        )
+
     if action in ("leech", "mirror"):
         await query.answer("Запускаю торрент...")
-        ok, err = await launch_smart_torrent(tsid=tsid, mode=action)
+        ok, err = await launch_smart_torrent(
+            tsid=tsid, mode=action, compress=bool(sess.get("compress"))
+        )
         if not ok:
             await edit_message(query.message, f"❌ <b>Ошибка:</b> {escape(err)}")

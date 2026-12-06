@@ -9,7 +9,7 @@ from pyrogram.enums import ButtonStyle, ChatType
 from .. import DOWNLOAD_DIR, LOGGER, bot_loop, user_data
 from ..core.config_manager import Config
 from ..core.tg_client import TgClient
-from ..helper.ext_utils.bot_utils import new_task, sync_to_async, update_user_ldata
+from ..helper.ext_utils.bot_utils import get_upload_dest_info, new_task, sync_to_async, update_user_ldata
 from ..helper.ext_utils.db_handler import database
 from ..helper.ext_utils.links_utils import (
     is_gdrive_link,
@@ -370,13 +370,15 @@ def _card_buttons(sess: dict, first_time: bool = False):
         buttons.data_button("❌ Отмена", f"smartdl {sid} cancel", "footer")
         return buttons.build_menu(2)
 
+    is_vps, dest_label = get_upload_dest_info(sess.get("user_id", 0))
+    cloud_btn = f"☁️ Скачать и залить {'на' if is_vps else 'в'} {dest_label}"
     buttons.data_button(
-        "📥 Скачать и прислать",
+        "📥 Скачать и прислать в Telegram",
         f"smartdl {sid} leech",
         style=ButtonStyle.PRIMARY,
     )
     buttons.data_button(
-        "☁️ Скачать и залить",
+        cloud_btn,
         f"smartdl {sid} mirror",
         style=ButtonStyle.SUCCESS,
     )

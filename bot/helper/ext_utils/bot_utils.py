@@ -369,6 +369,24 @@ def get_user_vps_folder(user_id: int) -> str:
     return tok
 
 
+def get_upload_dest_info(user_id: int) -> tuple[bool, str]:
+    """Return (is_vps, human_readable_label) for a user's default upload destination."""
+    u_dict = user_data.get(user_id, {}) or {}
+    default_upload = u_dict.get("DEFAULT_UPLOAD", "") or Config.DEFAULT_UPLOAD
+    if default_upload == "gd":
+        return False, "Google Drive"
+    if default_upload == "mega":
+        return False, "Mega"
+    rclone_path = (u_dict.get("RCLONE_PATH") or Config.RCLONE_PATH or "").strip()
+    if rclone_path.startswith("vpsfolder:") or rclone_path == "vpsfolder":
+        return True, "VPS"
+    if rclone_path and ":" in rclone_path:
+        remote = rclone_path.split(":", 1)[0].strip()
+        if remote:
+            return False, f"облако ({remote})"
+    return False, "облако"
+
+
 def fetch_drive_cat(user_id, force=False):
     user_dict = user_data.get(user_id, {})
     if (Config.DRIVE_CATEGORY_MODE and user_dict.get("drive_cat_mode", False)) or force:
