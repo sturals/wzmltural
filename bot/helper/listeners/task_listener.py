@@ -685,15 +685,28 @@ class TaskListener(TaskConfig):
                     msg += f"\n\n{'Путь' if is_ru else 'Path'}: <code>{rclone_path}</code>"
                 if rclone_path and Config.RCLONE_SERVE_URL and not self.private_link:
                     remote, rpath = rclone_path.split(":", 1)
-                    url_path = rutils.quote(f"{rpath}")
-                    share_url = f"{Config.RCLONE_SERVE_URL}/{remote}/{url_path}"
-                    if mime_type == "Folder":
-                        share_url += "/"
-                    buttons.url_button(
-                        "🔗 Ссылка Rclone" if is_ru else "🔗 Rclone Link",
-                        share_url,
-                        style=ButtonStyle.PRIMARY,
-                    )
+                    if mime_type == "Folder" and remote == "vpsfolder":
+                        msg += (
+                            "\n📁 <i>Папка сохранена на VPS. Откройте виджет (Студия) → <b>«☁️ Файлы на VPS»</b>, чтобы просмотреть и скачать файлы.</i>"
+                            if is_ru
+                            else "\n📁 <i>Folder saved to VPS. Open the Studio widget → <b>«☁️ VPS Files»</b> to browse and download files.</i>"
+                        )
+                        base_url = (Config.BASE_URL or "").strip().rstrip("/")
+                        if base_url.startswith("https://") and not self.is_super_chat:
+                            buttons.web_app_button(
+                                "📁 Файлы на VPS" if is_ru else "📁 VPS Files",
+                                f"{base_url}/webapp?tab=files",
+                            )
+                    else:
+                        url_path = rutils.quote(f"{rpath}")
+                        share_url = f"{Config.RCLONE_SERVE_URL}/{remote}/{url_path}"
+                        if mime_type == "Folder":
+                            share_url += "/"
+                        buttons.url_button(
+                            "🔗 Ссылка Rclone" if is_ru else "🔗 Rclone Link",
+                            share_url,
+                            style=ButtonStyle.PRIMARY,
+                        )
                 if not rclone_path and dir_id:
                     INDEX_URL = self.user_dict.get("INDEX_URL", "") or ""
                     if not INDEX_URL:
@@ -715,7 +728,7 @@ class TaskListener(TaskConfig):
                                 share_urls,
                                 style=ButtonStyle.PRIMARY,
                             )
-                button = buttons.build_menu(2)
+                button = buttons.build_menu(2) if any(buttons.buttons.values()) else None
             else:
                 if not multi_link_msg and rclone_path:
                     msg += f"\n┃\n┠ {'Путь' if is_ru else 'Path'}: <code>{rclone_path}</code>"

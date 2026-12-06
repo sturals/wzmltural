@@ -570,6 +570,7 @@
       <label class="row-check"><input type="checkbox" id="tor-select" /><span data-i18n="tor_opt_select"></span></label>
       <label class="row-check"><input type="checkbox" id="tor-extract" /><span data-i18n="tor_opt_extract"></span></label>
       <label class="row-check"><input type="checkbox" id="tor-compress" /><span data-i18n="tor_opt_compress"></span></label>
+      <div class="muted" style="font-size:11px; margin:-2px 0 8px 24px; line-height:1.35;" data-i18n="tor_compress_hint"></div>
       <label class="row-check"><input type="checkbox" id="tor-doc" /><span data-i18n="tor_opt_doc"></span></label>
     </div>
 
@@ -604,6 +605,7 @@
           <input type="checkbox" id="quick-compress" />
           <span data-i18n="tor_opt_compress"></span>
         </label>
+        <div class="muted" style="font-size:11px; margin:4px 0 0 24px; line-height:1.35;" data-i18n="tor_compress_hint"></div>
       </div>
     </div>
 
@@ -728,6 +730,7 @@
     const params = new URLSearchParams(location.search);
     let sid = params.get("sid") || "";
     let tsid = params.get("tsid") || "";
+    const initialTab = params.get("tab") || "";
     const initData = tg ? tg.initData : "";
 
     const defaultLang = (() => {
@@ -752,6 +755,7 @@
         tor_opt_select: "Выбрать файлы после старта (в очереди)",
         tor_opt_extract: "Распаковать архивы после скачивания",
         tor_opt_compress: "Сжать в ZIP перед отправкой",
+        tor_compress_hint: "Если в торренте папка с несколькими файлами — включите ZIP, чтобы получить прямую ссылку на архив. Без архива файлы будут доступны в разделе «☁️ Файлы на VPS».",
         tor_opt_doc: "Отправить как документ",
         tor_files_title: "📂 Выбор файлов торрента",
         tor_only_video: "🎬 Только видео",
@@ -831,6 +835,7 @@
         tor_opt_select: "Select files after start (in Queue)",
         tor_opt_extract: "Extract archives after download",
         tor_opt_compress: "Compress to ZIP before upload",
+        tor_compress_hint: "If the torrent is a multi-file folder, enable ZIP to get a direct archive link. Without ZIP, files can be browsed in «☁️ VPS Files».",
         tor_opt_doc: "Send as Document",
         tor_files_title: "📂 Torrent File Selection",
         tor_only_video: "🎬 Video only",
@@ -1045,7 +1050,7 @@
     const state = {
       lang: defaultLang,
       isOwner: false,
-      tab: sid ? "dl" : tsid ? "tor" : "queue",
+      tab: sid ? "dl" : tsid ? "tor" : initialTab === "files" ? "files" : "queue",
       mode: "leech",
       torMode: "leech",
       torEngine: "qbit",
@@ -2247,7 +2252,7 @@
         showToast(t("started"));
         if (selectFiles && res.gid) {
           document.getElementById("tab-tor-btn").classList.add("hidden");
-          switchTab("queue");
+          switchTab(initialTab === "files" ? "files" : "queue");
           openTorFiles(res.gid);
         } else if (tg) {
           setTimeout(() => tg.close(), 450);
@@ -2436,7 +2441,7 @@
           body: JSON.stringify({ link, mode, engine: "qbit" }),
         });
         showToast(t("started"));
-        switchTab("queue");
+        switchTab(initialTab === "files" ? "files" : "queue");
       } catch (e) {
         showToast(e.message);
       }
@@ -2472,7 +2477,7 @@
     } else {
       document.getElementById("tab-dl-btn").classList.add("hidden");
       document.getElementById("tab-tor-btn").classList.add("hidden");
-      switchTab("queue");
+      switchTab(initialTab === "files" ? "files" : "queue");
     }
   </script>
 </body>
